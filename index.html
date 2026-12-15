@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Путеводитель по Asyl</title>
+  <meta name="description" content="Простой путеводитель по законам Германии для людей, которые проходят процедуру Asyl. Работает офлайн, без регистрации.">
+  <meta name="theme-color" content="#1450a3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <!-- iOS: установка на экран «Домой» -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Asyl-путеводитель">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="offline-banner" class="offline-banner" role="status" hidden>
+    Нет интернета — приложение работает офлайн
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a id="back-link" class="topbar-back is-hidden" href="#/" aria-hidden="true" tabindex="-1">‹ Главная</a>
+      <span id="top-title" class="topbar-title">Путеводитель</span>
+      <a class="topbar-info" href="#/about" aria-label="О приложении и приватности">i</a>
+    </div>
+  </header>
+
+  <main id="app" class="app" tabindex="-1">
+    <noscript>
+      <div class="note note--warn">
+        Для работы приложения нужен JavaScript. Включите его в настройках Safari и обновите страницу.
+      </div>
+    </noscript>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
