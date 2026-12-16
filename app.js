@@ -413,10 +413,26 @@
     return { results: results, unknown: parsed.unknown, groups: groups, regexes: regexes };
   }
 
+  function ensureSummaries() {
+    if (window.LAWS_SUMMARIES) return Promise.resolve(window.LAWS_SUMMARIES);
+    return new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = 'summaries-data.js';
+      s.async = true;
+      s.onload = function () { resolve(window.LAWS_SUMMARIES || null); };
+      s.onerror = function () { resolve(null); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function summaryOf(index) {
+    return (window.LAWS_SUMMARIES && window.LAWS_SUMMARIES[index]) || '';
+  }
+
   function ensureLaws() {
     if (window.LAWS_DATA) {
       lawsDb = window.LAWS_DATA;
-      return Promise.resolve(lawsDb);
+      return ensureSummaries().then(function () { return lawsDb; });
     }
     if (lawsLoadPromise) return lawsLoadPromise;
     lawsLoadPromise = new Promise(function (resolve, reject) {
@@ -426,7 +442,7 @@
       s.onload = function () {
         if (window.LAWS_DATA) {
           lawsDb = window.LAWS_DATA;
-          resolve(lawsDb);
+          ensureSummaries().then(function () { resolve(lawsDb); });
         } else {
           reject(new Error('LAWS_DATA не найден'));
         }
@@ -1027,6 +1043,10 @@
     h += '<p class="norm-law">' + esc(law[0]) + ' · ' + esc(law[1]) + '</p>';
     h += '<h1 class="view-title">' + esc(n[1]) + (n[2] ? ' ' + esc(n[2]) : '') + '</h1>';
     h += '</div>';
+    var sum = summaryOf(index);
+    if (sum) {
+      h += '<div class="norm-summary"><strong>Кратко по-русски</strong> <span class="norm-summary-note">(не официальный перевод)</span><p>' + esc(sum) + '</p></div>';
+    }
     h += '<div class="norm-text">' + esc(n[3]) + '</div>';
     h += '<div class="norm-actions">';
     h += '<button type="button" class="btn btn--primary" id="copy-norm">Скопировать параграф</button>';
@@ -1080,6 +1100,7 @@
             '<span class="law-enbez">' + esc(norm[1]) + '</span>' +
             (titleHtml ? '<span class="law-title">' + titleHtml + '</span>' : '') +
           '</span>' +
+          (summaryOf(r.index) ? '<span class="law-summary">' + esc(summaryOf(r.index)) + '</span>' : '') +
           '<span class="law-snippet">' + makeSnippet(norm[3], searchRegexes, r.exact) + '</span>' +
           (r.exact ? '<span class="law-exact">точное совпадение</span>' : '') +
         '</a>';

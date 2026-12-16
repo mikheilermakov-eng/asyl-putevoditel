@@ -803,3 +803,8 @@ mark { background: #ffe58a; color: #12203a; border-radius: 3px; padding: 0 2px; 
 @media (prefers-color-scheme: dark) {
   mark { background: #7a5d00; color: #fff; }
 }
+
+.norm-summary{background:#e8f2fb;border:1px solid #b8d2ea;border-radius:12px;padding:12px 14px;margin:12px 0}
+.norm-summary p{margin:6px 0 0}
+.norm-summary-note{color:#5a6b7a;font-size:.85em}
+.law-summary{display:block;margin:4px 0;color:#1450a3}
