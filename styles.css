@@ -734,3 +734,72 @@ select.input {
   .phrase-body { flex: 1 1 auto; }
   .copy-btn { flex: 0 0 auto; }
 }
+
+/* Карта ANKER-Zentrum */
+.anker-map { position: relative; width: 100%; aspect-ratio: 1160 / 1200; }
+.anker-map .anker-map-svg { display: block; width: 100%; height: 100%; border-radius: 12px; }
+.map-pin { position: absolute; width: 30px; height: 40px; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; z-index: 2; transform: translate(-50%, -100%); transform-origin: 50% 100%; -webkit-tap-highlight-color: transparent; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.map-pin::before { content: ""; position: absolute; inset: -6px -8px; }
+.map-pin svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.map-pin .pin-body { fill: var(--pin, #1a73e8); stroke: #fff; stroke-width: 1.5; }
+.map-pin .pin-label { fill: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13.5px; font-weight: 800; text-anchor: middle; }
+.map-pin .pin-label--small { font-size: 10px; }
+.map-pin--admin { --pin: #1a73e8; }
+.map-pin--bamf { --pin: #00897b; }
+.map-pin--service { --pin: #7b4bb7; }
+.map-pin--bus { --pin: #188038; }
+.map-pin--wlan { --pin: #5f6368; }
+.map-pin.on { transform: translate(-50%, -100%) scale(1.12); z-index: 5; }
+.map-pin.on .pin-body { filter: brightness(.85); }
+.map-pin:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; border-radius: 8px; }
+@media (max-width: 380px) {
+  .map-pin { width: 24px; height: 32px; }
+  .map-pin .pin-label { font-size: 11.5px; }
+  .map-pin .pin-label--small { font-size: 8.5px; }
+}
+.map-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.map-chip { border: 0; border-radius: 999px; padding: 9px 13px; background: var(--surface-2, #e3e9ef); font-size: 15px; cursor: pointer; }
+.map-chip.on { background: #14532d; color: #fff; }
+.map-card { background: var(--surface, #fff); border-radius: 12px; padding: 16px; margin-top: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+.map-card h2 { margin: 0 0 4px; font-size: 20px; }
+.map-card-de { color: var(--muted, #555); margin-bottom: 10px; }
+.map-item-title { display: block; margin-top: 12px; }
+.map-item-text { display: block; margin-top: 2px; line-height: 1.45; }
+.map-hot { background: #fdecea; border: 2px solid #c0392b; border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+.map-hot strong { color: #c0392b; display: block; }
+.map-hot span { display: block; margin-top: 2px; line-height: 1.45; }
+
+/* ---------- Поиск по законам ---------- */
+.search-form { display: grid; gap: 10px; margin: 16px 0 8px; }
+.search-form .btn { width: 100%; }
+.search-status { min-height: 1.4em; font-size: 0.88rem; color: var(--muted); margin: 4px 0 8px; }
+.search-status:empty { min-height: 0; margin: 0; }
+.search-results { display: grid; gap: 10px; margin: 10px 0; }
+.law-result { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; color: var(--ink); text-decoration: none; box-shadow: var(--shadow); -webkit-tap-highlight-color: transparent; }
+.law-result:active { background: var(--surface-2); }
+.law-result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 4px; }
+.law-abbr { font-weight: 800; color: var(--brand); }
+.law-enbez { font-weight: 800; }
+.law-title { font-weight: 600; }
+.law-snippet { display: block; font-size: 0.88rem; line-height: 1.5; color: var(--muted); }
+.law-exact { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: var(--ok-bg); color: var(--ok-ink); font-size: 0.76rem; font-weight: 700; }
+mark { background: #ffe58a; color: #12203a; border-radius: 3px; padding: 0 2px; }
+.search-more { margin: 12px 0; }
+.search-more .btn { width: 100%; }
+.topic-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.topic-chip { border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 0.88rem; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.topic-chip:active { background: var(--brand-soft); }
+.norm-law { margin: 0 0 4px; font-size: 0.88rem; font-weight: 700; color: var(--brand); }
+.norm-head { margin-bottom: 12px; }
+.norm-text { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-size: 0.95rem; line-height: 1.6; margin: 12px 0; overflow-wrap: anywhere; }
+.norm-actions { margin: 12px 0; }
+.norm-actions .btn { width: 100%; }
+.norm-source { display: inline-flex; margin-bottom: 6px; }
+@media (min-width: 560px) {
+  .search-form { grid-template-columns: 1fr auto; align-items: end; }
+  .search-form .btn { width: auto; }
+  .search-more .btn { width: auto; }
+}
+@media (prefers-color-scheme: dark) {
+  mark { background: #7a5d00; color: #fff; }
+}

@@ -1,6 +1,6 @@
 /* Service worker: сохраняет все файлы приложения в кэш, чтобы оно работало офлайн.
    При изменении файлов приложения увеличьте VERSION — старый кэш удалится. */
-var VERSION = '0.1.1';
+var VERSION = '0.4.0';
 var CACHE_NAME = 'putevoditel-asyl-' + VERSION;
 
 var PRECACHE = [
@@ -14,14 +14,22 @@ var PRECACHE = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon-maskable-512.png'
+  './icons/icon-maskable-512.png',
+  './laws-data.js'
 ];
+
+var LARGE_FILE = './laws-data.js';
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(function (cache) { return cache.addAll(PRECACHE); })
-      .then(function () { return self.skipWaiting(); })
+    caches.open(CACHE_NAME).then(function (cache) {
+      var core = PRECACHE.filter(function (path) { return path !== LARGE_FILE; });
+      return cache.addAll(core).then(function () {
+        // Большая база законов кэшируется отдельно: её загрузка не должна
+        // задерживать установку и ломать офлайн-режим остального приложения.
+        return cache.add(LARGE_FILE).catch(function () { /* догрузится при первом поиске */ });
+      });
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 
