@@ -1,14 +1,14 @@
 /* Контент приложения. Все тексты статичны, хранятся локально и не загружаются из сети. */
 window.PUTEVODITEL = {
-  version: '0.5.0',
+  version: '0.7.0',
 
   situations: [
     /* 1. ПРИШЛО ПИСЬМО */
     {
       id: 'letter',
-      icon: '✉️',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="m3.9 7.6 7.2 5.1a1.6 1.6 0 0 0 1.8 0l7.2-5.1"/></svg>',
       title: 'Пришло письмо',
-      short: 'Официальное письмо из ведомства или суда',
+      short: 'Как понять, что это, и не пропустить срок',
       meaning: [
         'Вам пришло письмо от немецкого ведомства: например, от BAMF (ведомство по делам беженцев), Ausländerbehörde (ведомство по делам иностранцев), Sozialamt (социальное ведомство) или суда. Это может быть решение (Bescheid), запрос документов или уведомление.',
         'У многих таких писем есть короткий срок: если не ответить вовремя, можно потерять право на возражение или на суд. Поэтому письмо нельзя откладывать «на потом».'
@@ -65,9 +65,9 @@ window.PUTEVODITEL = {
     /* 2. ПРИШЁЛ ОТКАЗ */
     {
       id: 'refusal',
-      icon: '🚨',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="3.5" width="14" height="17" rx="2.6"/><path d="M9 8.5h6"/><path d="M12 11.6v3.2"/><circle cx="12" cy="17.4" r="0.9" fill="currentColor" stroke="none"/></svg>',
       title: 'Пришёл отказ',
-      short: 'Отказ BAMF — действовать срочно',
+      short: 'Иск за 2 недели: что делать по шагам',
       urgent: 'Если в письме отказ (Ablehnung) или речь о депортации (Abschiebung), не ждите: в тот же день обратитесь в независимую Beratung или к адвокату по миграционному праву. В Ausländerbehörde обжаловать отказ не помогут.',
       meaning: [
         'BAMF (Bundesamt für Migration und Flüchtlinge) прислало решение (Bescheid) с отказом (Ablehnung). Такое решение обычно приходит в жёлтом конверте.',
@@ -117,9 +117,9 @@ window.PUTEVODITEL = {
     /* 3. НУЖЕН ВРАЧ */
     {
       id: 'doctor',
-      icon: '🩺',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
       title: 'Нужен врач',
-      short: 'Боль, лечение, визит к врачу',
+      short: 'Лечение по AsylbLG и куда обращаться',
       meaning: [
         'Если вы заболели или вам нужен врач, важно знать, какое лечение оплачивается в первые 36 месяцев по AsylbLG.',
         'По § 4 AsylbLG в первые 36 месяцев лечение ограничено острыми заболеваниями и болью. Всё остальное можно запросить через Sozialamt по § 6 AsylbLG — ведомство решает, оплатят ли лечение.'
@@ -168,9 +168,9 @@ window.PUTEVODITEL = {
     /* 4. ХОЧУ РАБОТАТЬ */
     {
       id: 'work',
-      icon: '💼',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="7.2" width="18" height="12.3" rx="2.6"/><path d="M9 7.2V5.8A1.8 1.8 0 0 1 10.8 4h2.4A1.8 1.8 0 0 1 15 5.8v1.4"/><path d="M3.4 11.5h17.2"/><path d="M10.4 11.5v2.2h3.2v-2.2"/></svg>',
       title: 'Хочу работать',
-      short: 'Разрешение на работу, § 61 AsylG',
+      short: 'Когда можно и как получить разрешение',
       meaning: [
         'Во время процедуры Asyl работать можно не всегда. Главное правило: в приёмном центре (Aufnahmeeinrichtung) работать запрещено.',
         'Исключение: Ausländerbehörde может разрешить работу после 3 месяцев с даты регистрации вашего заявления, если процедура ещё не завершена и Bundesagentur für Arbeit согласилась или её согласие не требуется. Основание: § 61 AsylG.',
@@ -216,9 +216,9 @@ window.PUTEVODITEL = {
     /* 5. НЕ ПЛАТЯТ ВЫПЛАТЫ */
     {
       id: 'payments',
-      icon: '💶',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6.5A2.5 2.5 0 0 1 4 16.5v-9Z"/><path d="M4 8.5h13.5"/><circle cx="16.2" cy="13.5" r="1.1" fill="currentColor" stroke="none"/></svg>',
       title: 'Не платят выплаты',
-      short: 'Социальные выплаты по AsylbLG',
+      short: 'Что проверить и как возразить',
       meaning: [
         'Пока идёт процедура Asyl, выплаты обычно идут по AsylbLG (закон о выплатах просителям убежища). Ведомство, которое их назначает, — Sozialamt.',
         'Если выплаты не пришли, пришли меньше или Sozialamt прислал решение (Bescheid), с которым вы не согласны, его можно обжаловать — подать возражение (Widerspruch).',
@@ -264,9 +264,9 @@ window.PUTEVODITEL = {
     /* 6. ПЕРЕСЕЛЯЮТ */
     {
       id: 'relocation',
-      icon: '🏠',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10.5 12 4l8 6.5"/><path d="M6 9.5v9.8h12V9.5"/><path d="M9.4 15h5.2m-2.1-2.1 2.1 2.1-2.1 2.1"/></svg>',
       title: 'Переселяют',
-      short: 'Перевод в другое жильё или общежитие',
+      short: 'Перевод в другое жильё: что важно',
       meaning: [
         'Вас могут переселить в другое общежитие или жильё (Aufnahmeeinrichtung, Gemeinschaftsunterkunft) или попросить освободить место. Обычно об этом приходит письмо или сообщают устно.',
         'Для этой ситуации у нас нет проверенных сроков и правил, поэтому мы не пишем их от себя. Безопаснее всего — сразу показать документ консультанту.'
@@ -307,9 +307,9 @@ window.PUTEVODITEL = {
     /* 7. ОСТАНОВИЛА ПОЛИЦИЯ */
     {
       id: 'police',
-      icon: '👮',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.2 19 6v5.3c0 4.4-2.9 7.6-7 9.5-4.1-1.9-7-5.1-7-9.5V6l7-2.8Z"/><path d="m9.2 11.8 2 2 3.8-3.8"/></svg>',
       title: 'Остановила полиция',
-      short: 'Проверка документов, разговор с полицией',
+      short: 'Проверка документов: ваши права',
       meaning: [
         'Полиция может остановить вас на улице, в транспорте или в общежитии и проверить документы. Это неприятно, но само по себе не значит, что у вас проблемы с Asyl.',
         'Для этой ситуации у нас нет проверенных сроков, поэтому мы их не придумываем. Главное — вести себя спокойно, понимать, что происходит, и потом обратиться в Beratung.'
@@ -354,9 +354,9 @@ window.PUTEVODITEL = {
     /* 8. ДОГОВОР И ПОДПИСКИ */
     {
       id: 'contracts',
-      icon: '📝',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6"/><path d="M9 8h6M9 11.5h4"/><path d="m14.5 18.9.4-2.4 4.3-4.3a1.5 1.5 0 0 1 2.1 2.1l-4.3 4.3-2.5.3Z"/></svg>',
       title: 'Договор и подписки',
-      short: 'Договор, подписка, отмена',
+      short: 'Как отменить и не попасть на деньги',
       meaning: [
         'Речь о договорах на телефон, интернет, фитнес, страховку, доставку или подписках — особенно если договор предлагают подписать на улице, в магазине или в интернете.',
         'Проверенных сроков для этой ситуации у нас нет, поэтому мы не называем конкретных чисел. Сроки отмены и расторжения смотрите в тексте договора и уточняйте в Beratung.'

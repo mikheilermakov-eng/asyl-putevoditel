@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Путеводитель по Asyl</title>
   <meta name="description" content="Простой путеводитель по законам Германии для людей, которые проходят процедуру Asyl. Работает офлайн, без регистрации.">
-  <meta name="theme-color" content="#1450a3">
+  <meta name="theme-color" content="#0a4fd0">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
 
@@ -42,6 +42,41 @@
       </div>
     </noscript>
   </main>
+
+  <nav class="bottom-nav" aria-label="Основная навигация">
+    <span class="bottom-nav__bubble" aria-hidden="true"></span>
+    <a class="bottom-nav__item" href="#/" data-nav="home" aria-label="Главная" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M3.5 10.8 12 3.7l8.5 7.1"/>
+        <path d="M5.5 9.5v9.8a1 1 0 0 0 1 1h3.1v-5.5h4.8v5.5h3.1a1 1 0 0 0 1-1V9.5"/>
+      </svg>
+    </a>
+    <a class="bottom-nav__item" href="#/search" data-nav="search" aria-label="Поиск">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <circle cx="10.8" cy="10.8" r="6.5"/>
+        <path d="m15.7 15.7 4.6 4.6"/>
+      </svg>
+    </a>
+    <a class="bottom-nav__item bottom-nav__item--map" href="#/map" data-nav="map" aria-label="Карта">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15.4 12 21 12 21Z"/>
+        <circle cx="12" cy="10" r="2.3"/>
+      </svg>
+    </a>
+    <a class="bottom-nav__item" href="#/calc" data-nav="calc" aria-label="Сроки">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <rect x="3.5" y="5.5" width="17" height="15" rx="3.2"/>
+        <path d="M3.5 10.2h17M8 3.5v4M16 3.5v4"/>
+      </svg>
+    </a>
+    <a class="bottom-nav__item" href="#/more" data-nav="more" aria-label="Ещё">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+        <circle cx="5.2" cy="12" r="1.6"/>
+        <circle cx="12" cy="12" r="1.6"/>
+        <circle cx="18.8" cy="12" r="1.6"/>
+      </svg>
+    </a>
+  </nav>
 
   <script src="data.js"></script>
   <script src="app.js"></script>

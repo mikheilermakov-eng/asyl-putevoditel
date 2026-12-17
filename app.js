@@ -7,11 +7,17 @@
   DATA.situations.forEach(function (s) { situationsById[s.id] = s; });
 
   var STORE_KEY = 'putevoditel.calc.v1';
+  var FAVORITES_KEY = 'asyl-favorites-v1';
+  var DEADLINES_KEY = 'asyl-deadlines-v1';
 
   var app = document.getElementById('app');
   var backLink = document.getElementById('back-link');
   var topTitle = document.getElementById('top-title');
   var offlineBanner = document.getElementById('offline-banner');
+  var bottomNavItems = document.querySelectorAll('.bottom-nav__item');
+  var bottomNav = document.querySelector('.bottom-nav');
+  var navBubble = document.querySelector('.bottom-nav__bubble');
+  var APP_URL = 'https://mikheilermakov-eng.github.io/asyl-putevoditel/';
 
   var MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   var WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
@@ -651,36 +657,858 @@
     try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
   }
 
+  /* ---------- Общее хранилище списков (только localStorage) ---------- */
+
+  function readStoredList(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      var list = raw ? JSON.parse(raw) : [];
+      return Object.prototype.toString.call(list) === '[object Array]' ? list : [];
+    } catch (e) { return []; }
+  }
+
+  function writeStoredList(key, list) {
+    try { localStorage.setItem(key, JSON.stringify(list)); return true; } catch (e) { return false; }
+  }
+
+  /* ---------- Избранное (только localStorage) ---------- */
+
+  var STAR_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6z"/></svg>';
+
+  function loadFavorites() {
+    return readStoredList(FAVORITES_KEY).filter(function (f) {
+      return f && typeof f === 'object' && (f.kind === 'norm' || f.kind === 'situation') && typeof f.key === 'string' && f.key;
+    });
+  }
+
+  function saveFavorites(list) {
+    return writeStoredList(FAVORITES_KEY, list);
+  }
+
+  function normStableKey(norm) {
+    var law = lawsDb && lawsDb.laws && lawsDb.laws[norm[0]] ? lawsDb.laws[norm[0]][0] : '';
+    return law + '|' + enbezType(norm[1]) + '|' + enbezNumber(norm[1]);
+  }
+
+  function findNormIndexByKey(key) {
+    if (!lawsDb || !lawsDb.norms || !lawsDb.laws) return -1;
+    var parts = String(key || '').split('|');
+    if (parts.length < 3) return -1;
+    var lawNeedle = lawKey(parts[0]);
+    var typeNeedle = parts[1];
+    var numNeedle = String(parts[2] || '').toLowerCase();
+    var fallback = -1;
+    for (var i = 0; i < lawsDb.norms.length; i++) {
+      var n = lawsDb.norms[i];
+      if (enbezNumber(n[1]) !== numNeedle) continue;
+      var lawRow = lawsDb.laws[n[0]];
+      if (!lawRow || lawKey(lawRow[0]) !== lawNeedle) continue;
+      if (typeNeedle && enbezType(n[1]) === typeNeedle) return i;
+      if (fallback < 0) fallback = i;
+    }
+    return fallback;
+  }
+
+  function isFavorite(kind, key) {
+    var list = loadFavorites();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].kind === kind && list[i].key === key) return true;
+    }
+    return false;
+  }
+
+  function favButtonHtml(active, dataAttrs) {
+    var label = active ? 'Убрать из избранного' : 'Добавить в избранное';
+    return '<button type="button" class="fav-btn' + (active ? ' is-on' : '') + '" ' + dataAttrs +
+      ' aria-pressed="' + (active ? 'true' : 'false') + '" aria-label="' + label + '" title="' + label + '">' +
+      STAR_SVG + '</button>';
+  }
+
+  function setFavStatus(text, isError) {
+    var el = document.getElementById('fav-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('is-error', !!isError);
+  }
+
+  function syncFavButton(btn, active) {
+    var label = active ? 'Убрать из избранного' : 'Добавить в избранное';
+    btn.classList.toggle('is-on', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+
+  function toggleFavoriteFromButton(btn) {
+    var kind = btn.getAttribute('data-fav-kind');
+    var list = loadFavorites();
+    var entry = null;
+    if (kind === 'norm') {
+      var index = parseInt(btn.getAttribute('data-fav-index'), 10);
+      if (!lawsDb || !lawsDb.norms || isNaN(index) || !lawsDb.norms[index]) return;
+      var n = lawsDb.norms[index];
+      var law = lawsDb.laws[n[0]];
+      var key = normStableKey(n);
+      entry = {
+        kind: 'norm',
+        key: key,
+        law: law ? law[0] : '',
+        lawTitle: law ? law[1] : '',
+        enbez: n[1],
+        title: n[2] || '',
+        summary: summaryOf(index) || '',
+        addedAt: Date.now()
+      };
+    } else if (kind === 'situation') {
+      var id = btn.getAttribute('data-fav-id');
+      var s = situationsById[id];
+      if (!s) return;
+      entry = {
+        kind: 'situation',
+        key: s.id,
+        id: s.id,
+        title: s.title,
+        short: s.short,
+        addedAt: Date.now()
+      };
+    } else {
+      return;
+    }
+
+    var existing = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].kind === entry.kind && list[i].key === entry.key) { existing = i; break; }
+    }
+    var added;
+    if (existing >= 0) {
+      list.splice(existing, 1);
+      added = false;
+    } else {
+      list.unshift(entry);
+      added = true;
+    }
+    if (!saveFavorites(list)) {
+      setFavStatus('Не удалось сохранить: память браузера недоступна.', true);
+      return;
+    }
+    syncFavButton(btn, added);
+    setFavStatus(added ? 'Добавлено в избранное' : 'Убрано из избранного', false);
+  }
+
+  function renderFavorites() {
+    return '<section class="view favorites-view">' +
+      '<h1 class="view-title">Избранное</h1>' +
+      '<p class="lead">Параграфы и ситуации, которые вы сохранили. Они хранятся только на этом устройстве.</p>' +
+      '<div id="fav-list" class="fav-list"><p class="hint">Загружаю…</p></div>' +
+      '<p id="fav-list-status" class="hint fav-list-status" role="status" aria-live="polite"></p>' +
+    '</section>';
+  }
+
+  function favoritesListHtml(list) {
+    if (!list.length) {
+      return '<div class="fav-empty">' +
+        '<span class="fav-empty-icon" aria-hidden="true">' + STAR_SVG + '</span>' +
+        '<p><strong>Пока пусто.</strong> Откройте параграф или ситуацию и нажмите звёздочку — они появятся здесь.</p>' +
+      '</div>';
+    }
+    var sorted = list.slice().sort(function (a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
+    return sorted.map(function (f) {
+      var removeBtn = '<button type="button" class="fav-remove" data-fav-remove="' + esc(f.key) + '" data-fav-remove-kind="' + esc(f.kind) + '" aria-label="Убрать из избранного">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9.5 7V4.8h5V7M6.8 7l.8 12.2h8.8L17.2 7M10 10.5v5.5M14 10.5v5.5"/></svg>' +
+        '<span>Убрать</span></button>';
+      if (f.kind === 'norm') {
+        var idx = findNormIndexByKey(f.key);
+        var law = f.law || '';
+        var enbez = f.enbez || '';
+        var title = f.title || '';
+        var summary = f.summary || '';
+        if (idx >= 0) {
+          var n = lawsDb.norms[idx];
+          var lawRow = lawsDb.laws[n[0]];
+          law = lawRow ? lawRow[0] : law;
+          enbez = n[1];
+          title = n[2] || '';
+          summary = summaryOf(idx) || summary;
+          var full = enbez + (title ? ' ' + title : '');
+          return '<div class="fav-item">' +
+            '<a class="fav-open" href="#/n/' + idx + '">' +
+              '<span class="fav-kind">Параграф · ' + esc(law) + '</span>' +
+              '<span class="fav-title">' + esc(full) + '</span>' +
+              (summary ? '<span class="fav-summary">' + esc(summary) + '</span>' : '') +
+            '</a>' + removeBtn +
+          '</div>';
+        }
+        return '<div class="fav-item fav-item--missing">' +
+          '<div class="fav-open fav-open--disabled">' +
+            '<span class="fav-kind">Параграф · ' + esc(law) + '</span>' +
+            '<span class="fav-title">' + esc((enbez + ' ' + title).trim() || 'Параграф') + '</span>' +
+            '<span class="fav-summary">Норма не найдена в текущей базе законов. Её можно убрать из избранного.</span>' +
+          '</div>' + removeBtn +
+        '</div>';
+      }
+      var sit = situationsById[f.id];
+      if (sit) {
+        return '<div class="fav-item">' +
+          '<a class="fav-open" href="#/s/' + encodeURIComponent(sit.id) + '">' +
+            '<span class="fav-kind">Ситуация</span>' +
+            '<span class="fav-title">' + esc(sit.title) + '</span>' +
+            '<span class="fav-summary">' + esc(sit.short) + '</span>' +
+          '</a>' + removeBtn +
+        '</div>';
+      }
+      return '<div class="fav-item fav-item--missing">' +
+        '<div class="fav-open fav-open--disabled">' +
+          '<span class="fav-kind">Ситуация</span>' +
+          '<span class="fav-title">' + esc(f.title || 'Ситуация') + '</span>' +
+          '<span class="fav-summary">Эта ситуация не найдена в приложении. Её можно убрать из избранного.</span>' +
+        '</div>' + removeBtn +
+      '</div>';
+    }).join('');
+  }
+
+  function initFavorites() {
+    var box = document.getElementById('fav-list');
+    if (!box) return;
+    var status = document.getElementById('fav-list-status');
+    function draw() {
+      box.innerHTML = favoritesListHtml(loadFavorites());
+    }
+    var favs = loadFavorites();
+    var needsLaws = false;
+    for (var i = 0; i < favs.length; i++) {
+      if (favs[i].kind === 'norm') { needsLaws = true; break; }
+    }
+    if (needsLaws && !(lawsDb && lawsDb.norms)) {
+      box.innerHTML = '<p class="hint">Загружаю базу законов…</p>';
+      ensureLaws().then(draw, draw);
+    } else {
+      draw();
+    }
+    box.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-fav-remove]') : null;
+      if (!btn) return;
+      var key = btn.getAttribute('data-fav-remove');
+      var kind = btn.getAttribute('data-fav-remove-kind');
+      var next = loadFavorites().filter(function (f) { return !(f.kind === kind && f.key === key); });
+      if (!saveFavorites(next)) {
+        if (status) { status.textContent = 'Не удалось сохранить: память браузера недоступна.'; status.classList.add('is-error'); }
+        return;
+      }
+      draw();
+      if (status) { status.textContent = 'Удалено из избранного.'; status.classList.remove('is-error'); }
+    });
+  }
+
+  /* ---------- Мои сроки (только localStorage) ---------- */
+
+  var DEADLINE_TYPES = [
+    { id: 'interview', label: 'Интервью в BAMF (дата назначена)' },
+    { id: 'refusal', label: 'Получил письмо с отказом (дата вручения)' },
+    { id: 'letter', label: 'Получил письмо (дата вручения) — свой срок в днях' },
+    { id: 'doc', label: 'Конец действия документа (Ausweis и т. п.)' },
+    { id: 'custom', label: 'Своё событие' }
+  ];
+
+  var INTERVIEW_NOTE = 'Прийти за 15 минут, взять белый Ausweis и зелёный паспорт.';
+
+  function calcTypeById(id) {
+    for (var i = 0; i < DATA.calcTypes.length; i++) {
+      if (DATA.calcTypes[i].id === id) return DATA.calcTypes[i];
+    }
+    if (id === 'klage') {
+      return { id: 'klage', label: 'Иск при отказе — 2 недели', law: '§ 74 AsylG', kind: 'days', n: 14, todo: 'Срочно обратитесь в Beratung или к адвокату по миграционному праву. Иск подаётся в Verwaltungsgericht.' };
+    }
+    if (id === 'evidence') {
+      return { id: 'evidence', label: 'Доказательства при отказе — 1 месяц', law: '§ 74 AsylG', kind: 'months', n: 1, todo: 'Доказательства и основания для суда нужно сообщить в течение 1 месяца после вручения решения. Делайте это вместе с адвокатом или в Beratung.' };
+    }
+    return null;
+  }
+
+  function stateDisplayName(stateId) {
+    if (!stateId) return '';
+    for (var i = 0; i < DATA.states.length; i++) {
+      if (DATA.states[i].id === stateId) return DATA.states[i].name;
+    }
+    return '';
+  }
+
+  function sanitizeDeadline(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (!parseISODate(raw.date)) return null;
+    var type = String(raw.type || '');
+    var known = false;
+    for (var i = 0; i < DEADLINE_TYPES.length; i++) {
+      if (DEADLINE_TYPES[i].id === type) { known = true; break; }
+    }
+    if (!known) return null;
+    var state = typeof raw.state === 'string' && stateDisplayName(raw.state) ? raw.state : null;
+    var item = {
+      id: String(raw.id || ('dl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7))),
+      type: type,
+      title: String(raw.title || '').slice(0, 120),
+      date: raw.date,
+      days: type === 'letter' ? parseInt(raw.days, 10) : null,
+      state: state,
+      createdAt: +raw.createdAt || 0
+    };
+    if (type === 'letter' && !(item.days >= 1 && item.days <= 3650)) return null;
+    if (type === 'custom' && !item.title.trim()) return null;
+    return item;
+  }
+
+  function loadDeadlines() {
+    var raw = readStoredList(DEADLINES_KEY);
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      var item = sanitizeDeadline(raw[i]);
+      if (item) out.push(item);
+    }
+    return out;
+  }
+
+  function saveDeadlines(list) {
+    return writeStoredList(DEADLINES_KEY, list);
+  }
+
+  function deadlineStatus(date) {
+    var today = startOfToday();
+    var diff = Math.round((date.getTime() - today.getTime()) / 86400000);
+    if (diff === 0) return { diff: diff, text: 'сегодня', cls: 'today' };
+    if (diff > 0) return { diff: diff, text: 'осталось ' + pluralDays(diff), cls: diff <= 3 ? 'soon' : 'ok' };
+    return { diff: diff, text: 'просрочено на ' + pluralDays(-diff), cls: 'over' };
+  }
+
+  function deadlineInfo(item) {
+    var base = parseISODate(item.date);
+    if (!base) return null;
+    var state = item.state || null;
+    var stateText = state ? (' Земля: ' + stateDisplayName(state) + '.') : '';
+    var info = { item: item, title: '', primary: base, label: 'Дедлайн', meta: '', secondary: [], events: [], note: '' };
+
+    if (item.type === 'interview') {
+      info.title = 'Интервью в BAMF';
+      info.label = 'Дата интервью';
+      info.note = INTERVIEW_NOTE;
+      info.events.push({
+        uid: item.id + '-interview@putevoditel-asyl.local',
+        title: 'Интервью в BAMF',
+        date: base,
+        description: INTERVIEW_NOTE
+      });
+    } else if (item.type === 'refusal') {
+      var klageType = calcTypeById('klage');
+      var evidType = calcTypeById('evidence');
+      var klage = calcDeadline(base, klageType, state);
+      var evid = calcDeadline(base, evidType, state);
+      info.title = 'Отказ: иск — 2 недели, доказательства — 1 месяц';
+      info.label = 'Иск (2 недели)';
+      info.meta = 'Дата вручения: ' + fmtLong(base);
+      info.primary = klage.final;
+      info.secondary.push({ label: 'Доказательства (1 месяц)', date: evid.final });
+      info.events.push({
+        uid: item.id + '-klage@putevoditel-asyl.local',
+        title: 'Отказ: срок на иск (2 недели)',
+        date: klage.final,
+        description: 'Дата вручения: ' + fmtLong(base) + '. Последний день срока на иск: ' + fmtLong(klage.final) + '. ' + klageType.todo + stateText
+      });
+      info.events.push({
+        uid: item.id + '-evidence@putevoditel-asyl.local',
+        title: 'Отказ: доказательства (1 месяц)',
+        date: evid.final,
+        description: 'Дата вручения: ' + fmtLong(base) + '. Последний день срока на доказательства: ' + fmtLong(evid.final) + '. ' + evidType.todo + stateText
+      });
+    } else if (item.type === 'letter') {
+      var customType = { kind: 'days', n: item.days, label: 'Свой срок — ' + item.days + ' дн.', law: '', todo: 'Проверьте срок и Rechtsbehelfsbelehrung в своём письме.' };
+      var letter = calcDeadline(base, customType, state);
+      info.title = 'Письмо: срок ' + item.days + ' дн.';
+      info.label = 'Последний день срока';
+      info.meta = 'Дата вручения: ' + fmtLong(base);
+      info.primary = letter.final;
+      info.events.push({
+        uid: item.id + '-letter@putevoditel-asyl.local',
+        title: info.title,
+        date: letter.final,
+        description: 'Дата вручения: ' + fmtLong(base) + '. Последний день срока: ' + fmtLong(letter.final) + '. Проверьте срок в письме.' + stateText
+      });
+    } else if (item.type === 'doc') {
+      info.title = item.title ? ('Конец действия: ' + item.title) : 'Конец действия документа';
+      info.label = 'Действует до';
+      info.primary = base;
+      info.events.push({
+        uid: item.id + '-doc@putevoditel-asyl.local',
+        title: info.title,
+        date: base,
+        description: 'Дата окончания действия документа. Проверьте, нужно ли продлить или заменить его заранее.'
+      });
+    } else {
+      info.title = item.title;
+      info.label = 'Дата';
+      info.primary = base;
+      info.events.push({
+        uid: item.id + '-custom@putevoditel-asyl.local',
+        title: item.title,
+        date: base,
+        description: 'Своё событие из приложения «Путеводитель по Asyl».'
+      });
+    }
+    return info;
+  }
+
+  function sortedDeadlineInfos(list) {
+    var infos = [];
+    for (var i = 0; i < list.length; i++) {
+      var info = deadlineInfo(list[i]);
+      if (info) infos.push(info);
+    }
+    infos.sort(function (a, b) {
+      return (a.primary.getTime() - b.primary.getTime()) || ((a.item.createdAt || 0) - (b.item.createdAt || 0));
+    });
+    return infos;
+  }
+
+  function nearestUpcomingDeadline() {
+    var today = startOfToday().getTime();
+    var infos = sortedDeadlineInfos(loadDeadlines());
+    for (var i = 0; i < infos.length; i++) {
+      if (infos[i].primary.getTime() >= today) return infos[i];
+    }
+    return null;
+  }
+
+  function deadlineBadgeHtml(date, small) {
+    var st = deadlineStatus(date);
+    return '<span class="dl-badge dl-badge--' + st.cls + (small ? ' dl-badge--small' : '') + '">' + esc(st.text) + '</span>';
+  }
+
+  function deadlinesListHtml(list) {
+    var infos = sortedDeadlineInfos(list);
+    if (!infos.length) {
+      return '<p class="dl-empty">Пока нет сохранённых сроков. Добавьте событие выше — приложение посчитает дедлайн и покажет, сколько дней осталось.</p>';
+    }
+    return infos.map(function (info) {
+      var st = deadlineStatus(info.primary);
+      var cardCls = 'dl-card' + (st.cls === 'over' ? ' dl-card--over' : ((st.cls === 'soon' || st.cls === 'today') ? ' dl-card--soon' : ''));
+      var dates = '<div class="dl-date-row"><span class="dl-date-label">' + esc(info.label) + '</span>' +
+        '<span class="dl-date-val">' + esc(fmtLong(info.primary)) + '</span>' + deadlineBadgeHtml(info.primary, false) + '</div>';
+      info.secondary.forEach(function (sec) {
+        dates += '<div class="dl-date-row dl-date-row--secondary"><span class="dl-date-label">' + esc(sec.label) + '</span>' +
+          '<span class="dl-date-val">' + esc(fmtLong(sec.date)) + '</span>' + deadlineBadgeHtml(sec.date, true) + '</div>';
+      });
+      return '<article class="' + cardCls + '">' +
+        '<h4 class="dl-card-title">' + esc(info.title) + '</h4>' +
+        (info.meta ? '<p class="dl-meta">' + esc(info.meta) + '</p>' : '') +
+        '<div class="dl-dates">' + dates + '</div>' +
+        (info.note ? '<p class="dl-note">' + esc(info.note) + '</p>' : '') +
+        '<div class="dl-card-actions">' +
+          '<button type="button" class="btn btn--ghost btn--small dl-btn" data-dl-export="' + esc(info.item.id) + '">В календарь</button>' +
+          '<button type="button" class="btn btn--ghost btn--small dl-btn dl-btn--remove" data-dl-delete="' + esc(info.item.id) + '" aria-label="Удалить срок: ' + esc(info.title) + '">Удалить</button>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+
+  function myDatesHtml() {
+    var saved = loadState();
+    var typeOptions = DEADLINE_TYPES.map(function (t) {
+      return '<option value="' + esc(t.id) + '">' + esc(t.label) + '</option>';
+    }).join('');
+    var stateOptions = '<option value="">Не знаю — только общегерманские праздники</option>' + DATA.states.map(function (s) {
+      return '<option value="' + esc(s.id) + '"' + (saved.state === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+    }).join('');
+    return '<section class="block my-dates" id="my-dates" aria-labelledby="my-dates-title">' +
+      '<h2 class="block-title" id="my-dates-title">Мои даты</h2>' +
+      '<p class="hint my-dates-lead">Добавьте событие — посчитаем дедлайн и покажем, сколько дней осталось. Всё хранится только на этом устройстве.</p>' +
+      '<form id="dl-form" class="form dl-form" novalidate>' +
+        '<label class="field">' +
+          '<span class="field-label">Тип события</span>' +
+          '<select id="dl-type" class="input">' + typeOptions + '</select>' +
+        '</label>' +
+        '<label class="field">' +
+          '<span class="field-label" id="dl-date-label">Дата</span>' +
+          '<input type="date" id="dl-date" class="input" required>' +
+        '</label>' +
+        '<label class="field" id="dl-days-field" hidden>' +
+          '<span class="field-label">Срок в днях</span>' +
+          '<input type="number" id="dl-days" class="input" min="1" max="3650" step="1" inputmode="numeric" value="14">' +
+          '<span class="field-hint">Отсчёт со следующего дня после вручения. Если последний день — выходной или праздник, перенесём на следующий рабочий день.</span>' +
+        '</label>' +
+        '<label class="field" id="dl-title-field" hidden>' +
+          '<span class="field-label" id="dl-title-label">Название</span>' +
+          '<input type="text" id="dl-title" class="input" maxlength="80" autocomplete="off">' +
+        '</label>' +
+        '<label class="field" id="dl-state-field" hidden>' +
+          '<span class="field-label">Земля (для праздников)</span>' +
+          '<select id="dl-state" class="input">' + stateOptions + '</select>' +
+          '<span class="field-hint">Необязательно. Если не знаете — оставьте «Не знаю».</span>' +
+        '</label>' +
+        '<button type="submit" class="btn btn--primary">Добавить срок</button>' +
+      '</form>' +
+      '<p id="dl-form-status" class="hint dl-form-status" role="status" aria-live="polite"></p>' +
+      '<div class="dl-list-head">' +
+        '<h3 class="dl-subtitle">Сохранённые сроки</h3>' +
+        '<button type="button" class="btn btn--ghost btn--small dl-btn" id="dl-export-all">Все сроки в календарь</button>' +
+      '</div>' +
+      '<div id="dl-list" class="dl-list">' + deadlinesListHtml(loadDeadlines()) + '</div>' +
+      '<p id="dl-status" class="hint dl-status" role="status" aria-live="polite"></p>' +
+      '<p class="hint">Кнопка «В календарь» сохраняет файл .ics: на iPhone он откроется в «Календаре», на Android — в Google Calendar. Напоминания придут за 1 день и за 1 час.</p>' +
+      '<div class="note note--info"><strong>Важно.</strong> Сроки считаются примерно, проверяйте дату в письме. Это не юридическая консультация.</div>' +
+    '</section>';
+  }
+
+  /* ---------- Экспорт в календарь (.ics, без сети и библиотек) ---------- */
+
+  function icsEscape(s) {
+    return String(s == null ? '' : s)
+      .replace(/\\/g, '\\\\')
+      .replace(/\r\n|\r|\n/g, '\\n')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,');
+  }
+
+  function utf8CharLen(ch) {
+    var cp = ch.codePointAt ? ch.codePointAt(0) : ch.charCodeAt(0);
+    if (cp <= 0x7f) return 1;
+    if (cp <= 0x7ff) return 2;
+    if (cp <= 0xffff) return 3;
+    return 4;
+  }
+
+  function icsFold(line) {
+    line = String(line);
+    var parts = [];
+    var cur = '';
+    var curBytes = 0;
+    var limit = 75;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line.charAt(i);
+      var code = line.charCodeAt(i);
+      if (code >= 0xD800 && code <= 0xDBFF && i + 1 < line.length) {
+        ch += line.charAt(i + 1);
+        i++;
+      }
+      var b = utf8CharLen(ch);
+      if (curBytes + b > limit) {
+        parts.push(cur);
+        cur = '';
+        curBytes = 0;
+        limit = 74;
+      }
+      cur += ch;
+      curBytes += b;
+    }
+    parts.push(cur);
+    return parts.join('\r\n ');
+  }
+
+  function icsDate(dt) {
+    return '' + dt.getFullYear() + pad2(dt.getMonth() + 1) + pad2(dt.getDate());
+  }
+
+  function icsLocalDateTime(dt, h, m) {
+    return icsDate(dt) + 'T' + pad2(h) + pad2(m) + '00';
+  }
+
+  function icsStampUtc() {
+    var d = new Date();
+    return '' + d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate()) + 'T' +
+      pad2(d.getUTCHours()) + pad2(d.getUTCMinutes()) + pad2(d.getUTCSeconds()) + 'Z';
+  }
+
+  function buildIcs(events) {
+    var now = icsStampUtc();
+    var lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Putevoditel po Asyl//Sroki 0.7.0//RU',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH'
+    ];
+    events.forEach(function (ev) {
+      var title = ev.title || 'Срок';
+      var desc = ev.description || '';
+      var alarmText = 'Напоминание: ' + title;
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:' + String(ev.uid || ('event-' + Date.now() + '@putevoditel-asyl.local')).replace(/[^A-Za-z0-9@._-]/g, '-'));
+      lines.push('DTSTAMP:' + now);
+      // Плавающее местное время (без Z): календарь телефона сам подставит свой часовой пояс.
+      lines.push('DTSTART:' + icsLocalDateTime(ev.date, 9, 0));
+      lines.push('DTEND:' + icsLocalDateTime(ev.date, 9, 30));
+      lines.push('SUMMARY:' + icsEscape(title));
+      if (desc) lines.push('DESCRIPTION:' + icsEscape(desc));
+      lines.push('BEGIN:VALARM');
+      lines.push('ACTION:DISPLAY');
+      lines.push('DESCRIPTION:' + icsEscape(alarmText));
+      lines.push('TRIGGER:-P1D');
+      lines.push('END:VALARM');
+      lines.push('BEGIN:VALARM');
+      lines.push('ACTION:DISPLAY');
+      lines.push('DESCRIPTION:' + icsEscape(alarmText));
+      lines.push('TRIGGER:-PT1H');
+      lines.push('END:VALARM');
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.map(icsFold).join('\r\n') + '\r\n';
+  }
+
+  function setDlStatus(id, text, isError) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('is-error', !!isError);
+  }
+
+  function exportIcsFile(filename, events) {
+    var text = buildIcs(events);
+    var ok = false;
+    try {
+      if (typeof Blob === 'undefined' || !window.URL || !URL.createObjectURL) throw new Error('blob');
+      var blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      if (!('download' in a)) {
+        URL.revokeObjectURL(url);
+        throw new Error('download');
+      }
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      window.setTimeout(function () {
+        if (a.parentNode) a.parentNode.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 2000);
+      ok = true;
+    } catch (e) {
+      ok = false;
+    }
+    if (ok) {
+      setDlStatus('dl-status', 'Файл ' + filename + ' готов. Если он не скачался — откройте приложение в Safari или Chrome и попробуйте снова.', false);
+    } else {
+      setDlStatus('dl-status', 'Не удалось скачать файл. Откройте приложение в Safari или Chrome и попробуйте снова.', true);
+    }
+    return ok;
+  }
+
+  function initMyDates() {
+    var form = document.getElementById('dl-form');
+    if (!form) return;
+    var typeSel = document.getElementById('dl-type');
+    var dateInput = document.getElementById('dl-date');
+    var dateLabel = document.getElementById('dl-date-label');
+    var daysField = document.getElementById('dl-days-field');
+    var daysInput = document.getElementById('dl-days');
+    var titleField = document.getElementById('dl-title-field');
+    var titleInput = document.getElementById('dl-title');
+    var titleLabel = document.getElementById('dl-title-label');
+    var stateField = document.getElementById('dl-state-field');
+    var stateSel = document.getElementById('dl-state');
+    var listBox = document.getElementById('dl-list');
+    var allBtn = document.getElementById('dl-export-all');
+
+    var DATE_LABELS = {
+      interview: 'Дата интервью',
+      refusal: 'Дата вручения письма',
+      letter: 'Дата вручения письма',
+      doc: 'Дата окончания действия',
+      custom: 'Дата события'
+    };
+
+    function syncFields() {
+      var t = typeSel.value;
+      daysField.hidden = t !== 'letter';
+      titleField.hidden = !(t === 'custom' || t === 'doc');
+      stateField.hidden = !(t === 'refusal' || t === 'letter');
+      dateLabel.textContent = DATE_LABELS[t] || 'Дата';
+      if (t === 'custom') {
+        titleLabel.textContent = 'Название события';
+        titleInput.placeholder = 'Например, встреча в Beratung';
+      } else if (t === 'doc') {
+        titleLabel.textContent = 'Название документа (необязательно)';
+        titleInput.placeholder = 'Например, Ausweis';
+      }
+    }
+
+    function refresh() {
+      var list = loadDeadlines();
+      listBox.innerHTML = deadlinesListHtml(list);
+      if (allBtn) allBtn.hidden = list.length === 0;
+    }
+
+    syncFields();
+    refresh();
+
+    typeSel.addEventListener('change', function () {
+      syncFields();
+      setDlStatus('dl-form-status', '', false);
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var type = typeSel.value;
+      if (!parseISODate(dateInput.value)) {
+        setDlStatus('dl-form-status', 'Сначала выберите дату.', true);
+        dateInput.focus();
+        return;
+      }
+      var item = {
+        id: 'dl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+        type: type,
+        title: '',
+        date: dateInput.value,
+        days: null,
+        state: null,
+        createdAt: Date.now()
+      };
+      if (type === 'letter') {
+        var rawDays = String(daysInput.value).trim();
+        var days = parseInt(rawDays, 10);
+        if (!/^\d+$/.test(rawDays) || !(days >= 1 && days <= 3650)) {
+          setDlStatus('dl-form-status', 'Введите срок в днях: целое число от 1 до 3650.', true);
+          daysInput.focus();
+          return;
+        }
+        item.days = days;
+      }
+      if (type === 'custom') {
+        var customTitle = titleInput.value.trim();
+        if (!customTitle) {
+          setDlStatus('dl-form-status', 'Введите название события.', true);
+          titleInput.focus();
+          return;
+        }
+        item.title = customTitle;
+      } else if (type === 'doc') {
+        item.title = titleInput.value.trim();
+      }
+      if (type === 'refusal' || type === 'letter') {
+        item.state = stateSel.value || null;
+      }
+      var info = deadlineInfo(item);
+      if (!info) {
+        setDlStatus('dl-form-status', 'Не удалось посчитать срок. Проверьте данные.', true);
+        return;
+      }
+      var list = loadDeadlines();
+      list.push(item);
+      if (!saveDeadlines(list)) {
+        setDlStatus('dl-form-status', 'Не удалось сохранить: память браузера недоступна.', true);
+        return;
+      }
+      refresh();
+      var st = deadlineStatus(info.primary);
+      setDlStatus('dl-form-status', 'Добавлено: ' + info.title + ' — ' + fmtLong(info.primary) + ' (' + st.text + ').', false);
+      setDlStatus('dl-status', '', false);
+      dateInput.value = '';
+      titleInput.value = '';
+    });
+
+    listBox.addEventListener('click', function (e) {
+      var target = e.target && e.target.closest ? e.target : null;
+      if (!target) return;
+      var del = target.closest('[data-dl-delete]');
+      if (del) {
+        var delId = del.getAttribute('data-dl-delete');
+        var next = loadDeadlines().filter(function (x) { return x.id !== delId; });
+        if (!saveDeadlines(next)) {
+          setDlStatus('dl-status', 'Не удалось сохранить: память браузера недоступна.', true);
+          return;
+        }
+        refresh();
+        setDlStatus('dl-status', 'Срок удалён.', false);
+        return;
+      }
+      var exp = target.closest('[data-dl-export]');
+      if (exp) {
+        var expId = exp.getAttribute('data-dl-export');
+        var item = null;
+        var list = loadDeadlines();
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].id === expId) { item = list[i]; break; }
+        }
+        if (!item) return;
+        var info = deadlineInfo(item);
+        if (!info || !info.events.length) return;
+        exportIcsFile('asyl-srok-' + item.date + '.ics', info.events);
+      }
+    });
+
+    if (allBtn) {
+      allBtn.addEventListener('click', function () {
+        var infos = sortedDeadlineInfos(loadDeadlines());
+        var events = [];
+        infos.forEach(function (info) {
+          info.events.forEach(function (ev) { events.push(ev); });
+        });
+        if (!events.length) {
+          setDlStatus('dl-status', 'Пока нет сроков для экспорта.', true);
+          return;
+        }
+        exportIcsFile('asyl-sroki-vse.ics', events);
+      });
+    }
+  }
+
   /* ---------- Экраны ---------- */
 
   function disclaimerHtml() {
     return '<div class="note note--warn"><strong>Важно.</strong> Это ориентир простыми словами, а не юридическая консультация. При отказе и депортации (Abschiebung) срочно обратитесь в Beratung или к адвокату. Всегда проверяйте своё письмо и раздел Rechtsbehelfsbelehrung.</div>';
   }
 
+  var HOME_GROUPS = [
+    { id: 'urgent', title: 'Срочно', ids: ['letter', 'refusal', 'police'] },
+    { id: 'daily', title: 'Повседневное', ids: ['doctor', 'work', 'payments', 'relocation', 'contracts'] }
+  ];
+
   function renderHome() {
-    var tiles = DATA.situations.map(function (s) {
+    function tile(s) {
       return '<a class="tile' + (s.urgent ? ' tile--urgent' : '') + '" href="#/s/' + encodeURIComponent(s.id) + '">' +
         '<span class="tile-icon" aria-hidden="true">' + s.icon + '</span>' +
         '<span class="tile-text">' +
           '<span class="tile-title">' + esc(s.title) + '</span>' +
           '<span class="tile-sub">' + esc(s.short) + '</span>' +
         '</span>' +
-        (s.urgent ? '<span class="tile-badge">срочно</span>' : '') +
         '<span class="tile-chev" aria-hidden="true">›</span>' +
       '</a>';
+    }
+
+    var groups = HOME_GROUPS.map(function (g) {
+      var items = g.ids.map(function (id) { return situationsById[id]; })
+        .filter(function (s) { return !!s; })
+        .map(tile)
+        .join('');
+      return '<section class="home-group" aria-labelledby="group-' + g.id + '">' +
+        '<h2 class="group-title' + (g.id === 'urgent' ? ' group-title--urgent' : '') + '" id="group-' + g.id + '">' + esc(g.title) + '</h2>' +
+        '<nav class="tiles" aria-label="' + esc(g.title) + '">' + items + '</nav>' +
+      '</section>';
     }).join('');
+
+    var nearest = nearestUpcomingDeadline();
+    var nearestHtml = '';
+    if (nearest) {
+      var nst = deadlineStatus(nearest.primary);
+      var nearCls = 'home-deadline' + ((nst.cls === 'soon' || nst.cls === 'today') ? ' home-deadline--soon' : '');
+      nearestHtml = '<a class="' + nearCls + '" href="#/calc">' +
+        '<span class="home-deadline-icon" aria-hidden="true">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3.5" y="5.5" width="17" height="15" rx="3.2"/><path d="M3.5 10.2h17M8 3.5v4M16 3.5v4"/></svg>' +
+        '</span>' +
+        '<span class="home-deadline-body">' +
+          '<span class="home-deadline-label">Ближайший срок</span>' +
+          '<span class="home-deadline-title">' + esc(nearest.title) + '</span>' +
+          '<span class="home-deadline-status">' + esc(nst.text) + ' · ' + esc(fmtLong(nearest.primary)) + '</span>' +
+        '</span>' +
+        '<span class="tile-chev" aria-hidden="true">›</span>' +
+      '</a>';
+    }
 
     return '<section class="view">' +
       '<h1 class="view-title">Что случилось?</h1>' +
       '<p class="lead">Выберите ситуацию. Объясним простыми словами, что делать, какие сроки и что сказать в ведомстве.</p>' +
       '<div class="note note--warn"><strong>Это ориентир, а не юридическая консультация.</strong> При отказе и депортации (Abschiebung) срочно идите в Beratung или к адвокату.</div>' +
-      '<nav class="tiles" aria-label="Жизненные ситуации">' + tiles + '</nav>' +
-      '<div class="tools">' +
-        '<a class="tool-link" href="#/search"><span aria-hidden="true">🔎</span> Поиск по законам</a>' +
-        '<a class="tool-link" href="#/map"><span aria-hidden="true">🗺️</span> Карта ANKER-Zentrum Bamberg</a>' +
-        '<a class="tool-link" href="#/calc"><span aria-hidden="true">📅</span> Калькулятор сроков</a>' +
-        '<a class="tool-link" href="#/about"><span aria-hidden="true">🔒</span> О приложении и приватности</a>' +
-      '</div>' +
+      nearestHtml +
+      groups +
       '<p class="hint center">Работает офлайн · Без регистрации · Данные не отправляются на сервер</p>' +
     '</section>';
   }
@@ -694,8 +1522,10 @@
 
     h += '<div class="sit-head">' +
       '<div class="sit-icon" aria-hidden="true">' + s.icon + '</div>' +
-      '<div><h1 class="view-title">' + esc(s.title) + '</h1><p class="lead">' + esc(s.short) + '</p></div>' +
+      '<div class="sit-head-text"><h1 class="view-title">' + esc(s.title) + '</h1><p class="lead">' + esc(s.short) + '</p></div>' +
+      favButtonHtml(isFavorite('situation', s.id), 'data-fav-kind="situation" data-fav-id="' + esc(s.id) + '"') +
     '</div>';
+    h += '<p id="fav-status" class="fav-status" role="status" aria-live="polite"></p>';
 
     if (s.urgent) {
       h += '<div class="note note--danger"><strong>Срочно.</strong> ' + esc(s.urgent) + '</div>';
@@ -737,7 +1567,7 @@
     h += disclaimerHtml();
 
     h += '<div class="actions">' +
-      '<a class="btn btn--primary" href="#/calc"><span aria-hidden="true">📅</span> Посчитать срок</a>' +
+      '<a class="btn btn--primary" href="#/calc"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5.5" width="17" height="15" rx="3.2"/><path d="M3.5 10.2h17M8 3.5v4M16 3.5v4"/></svg> Посчитать срок</a>' +
       '<a class="btn btn--ghost" href="#/">← Все ситуации</a>' +
     '</div>';
 
@@ -746,7 +1576,7 @@
   }
 
 
-  var ANKER_BLOCKS = [{"id":"A","x":25.4,"y":66.7,"title":"Блок A","de":"ZAB · Hausmeister","items":[["Zentrale Ausländerbehörde (ZAB)","Центральное ведомство по делам иностранцев: документы, разрешение на работу, распределение жилья."],["Hausmeister","Комендант / завхоз. Работает пн–пт с 9:00 до 15:00."],["🔴 Стенд с письмами — супер важное место","Здесь основной стенд со списком фамилий — кому пришло письмо. Проверяй каждый день, чтобы не упустить своё."]]},{"id":"B","x":34.1,"y":72.5,"title":"Блок B","de":"Medizin · Security · Registrierung","items":[["Medizinischer Bereich","Медицинский пункт / врач. Очередь долгая — 3–4 часа, закладывай время."],["Sicherheitsdienst (Security)","Охрана."],["Dolmetscher","Переводчики — средний подъезд, нулевой этаж."],["Registrierung","Регистрация."]]},{"id":"C","x":41.4,"y":62.5,"title":"Блок C","de":"BAMF","items":[["Bundesamt für Migration und Flüchtlinge (BAMF)","Федеральное ведомство по миграции и беженцам: процедура Asyl."]]},{"id":"D","x":33.4,"y":57.8,"title":"Блок D","de":"BAMF · Interview","items":[["BAMF — Interview","Если пришло письмо на интервью — приходить именно сюда, в назначенный день, к правому подъезду. Лучше за 15 минут."]]},{"id":"E","x":17.6,"y":54.6,"title":"Блок E","de":"Sozialamt · Gericht · Beratung","items":[["Amt für soziale Angelegenheiten","Ведомство по социальным вопросам (Sozialamt): выплаты, Bustickets (проездные билеты) и карта."],["Verwaltungsgericht","Административный суд."],["Flüchtlings- und Integrationsberatung / Asylverfahrensberatung","Консультация для беженцев и по процедуре Asyl."],["VHS-Kurs für Asyl","Курс VHS для соискателей убежища — там же, где Verfahrensberatung."],["Jugendtreff","Молодёжный клуб."]]},{"id":"F","x":10.3,"y":60,"title":"Блок F","de":"Schule · VHS","items":[["Schule","Школа."],["VHS-Einführungskurs","Вводный курс в Германию от VHS."]]},{"id":"G","x":24.8,"y":17.1,"title":"Блок G","de":"Materialausgabe · Poststelle","items":[["Materialausgabe","Выдача материалов: бытовые вещи для стирки и личной гигиены. С 9:00 до 10:30 и с 14:00 до 15:00."],["Poststelle (Postausgabe)","Почта: письма получать здесь каждый день пн–пт с 11:00 до 12:00."]]},{"id":"K","x":29.5,"y":25,"title":"Блок K","de":"Kleiderkammer","items":[["Kleiderkammer","Гардероб / выдача одежды. Внимание: карточки на одежду и обувь выдают на Materialausgabe в определённые дни — смотри информацию на стенде. Времени дают мало, а очередь зачастую долгая."]]},{"id":"H","x":39.8,"y":13.3,"title":"Блок H","de":"Kantine","items":[["Kantine","Столовая. Завтрак 7:30–9:00, обед 11:00–13:00, ужин 17:30–19:00."]]},{"id":"2","x":36.5,"y":85,"title":"Блок 2","de":"Sprachcafé · Musik · Kinder","items":[["Sprachcafé","Языковое кафе."],["Musikzentrum","Музыкальный центр."],["Eltern-Kind-Gruppe","Группа для родителей с детьми."],["Spielzimmer","Игровая комната."]]},{"id":"bus","x":63.4,"y":57.5,"title":"Bushaltestelle","de":"Остановка автобуса","items":[["Bushaltestelle","Остановка автобуса — за блоком 7, на Buchenstraße (значок H на карте)."]]},{"id":"wlan","x":25.9,"y":59.3,"title":"WLAN","de":"Wi-Fi","items":[["WLAN","Wi-Fi на игровой площадке у блоков B и E."]]}];
+  var ANKER_BLOCKS = [{"id":"A","x":25.4,"y":66.7,"title":"Блок A","de":"ZAB · Hausmeister","items":[["Zentrale Ausländerbehörde (ZAB)","Центральное ведомство по делам иностранцев: документы, разрешение на работу, распределение жилья."],["Hausmeister","Комендант / завхоз. Работает пн–пт с 9:00 до 15:00."],["Стенд с письмами — супер важное место","Стенд стоит у нижнего торца блока A со стороны Ahornstraße, между блоками A и B; на нём список фамилий — кому пришло письмо, проверяй каждый день, чтобы не упустить своё."]]},{"id":"B","x":34.1,"y":72.5,"title":"Блок B","de":"Medizin · Security · Registrierung","items":[["Medizinischer Bereich","Медицинский пункт / врач. Очередь долгая — 3–4 часа, закладывай время."],["Sicherheitsdienst (Security)","Охрана."],["Dolmetscher","Переводчики — средний подъезд, нулевой этаж."],["Registrierung","Регистрация."]]},{"id":"C","x":41.4,"y":62.5,"title":"Блок C","de":"BAMF","items":[["Bundesamt für Migration und Flüchtlinge (BAMF)","Федеральное ведомство по миграции и беженцам: процедура Asyl."]]},{"id":"D","x":33.4,"y":57.8,"title":"Блок D","de":"BAMF · Interview","items":[["BAMF — Interview","Если пришло письмо на интервью — приходить именно сюда, в назначенный день, к правому подъезду. Лучше за 15 минут."]]},{"id":"E","x":17.6,"y":54.6,"title":"Блок E","de":"Sozialamt · Gericht · Beratung","items":[["Amt für soziale Angelegenheiten","Ведомство по социальным вопросам (Sozialamt): выплаты, Bustickets (проездные билеты) и карта."],["Verwaltungsgericht","Административный суд."],["Flüchtlings- und Integrationsberatung / Asylverfahrensberatung","Консультация для беженцев и по процедуре Asyl."],["VHS-Kurs für Asyl","Курс VHS для соискателей убежища — там же, где Verfahrensberatung."],["Jugendtreff","Молодёжный клуб."]]},{"id":"F","x":10.3,"y":60,"title":"Блок F","de":"Schule · VHS","items":[["Schule","Школа."],["VHS-Einführungskurs","Вводный курс в Германию от VHS."]]},{"id":"G","x":24.8,"y":17.1,"title":"Блок G","de":"Materialausgabe · Poststelle","items":[["Materialausgabe","Выдача материалов: бытовые вещи для стирки и личной гигиены. С 9:00 до 10:30 и с 14:00 до 15:00."],["Poststelle (Postausgabe)","Почта: письма получать здесь каждый день пн–пт с 11:00 до 12:00."]]},{"id":"K","x":29.5,"y":25,"title":"Блок K","de":"Kleiderkammer","items":[["Kleiderkammer","Гардероб / выдача одежды. Внимание: карточки на одежду и обувь выдают на Materialausgabe в определённые дни — смотри информацию на стенде. Времени дают мало, а очередь зачастую долгая."]]},{"id":"H","x":39.8,"y":13.3,"title":"Блок H","de":"Kantine","items":[["Kantine","Столовая. Завтрак 7:30–9:00, обед 11:00–13:00, ужин 17:30–19:00."]]},{"id":"2","x":36.5,"y":85,"title":"Блок 2","de":"Sprachcafé · Musik · Kinder","items":[["Sprachcafé","Языковое кафе."],["Musikzentrum","Музыкальный центр."],["Eltern-Kind-Gruppe","Группа для родителей с детьми."],["Spielzimmer","Игровая комната."]]},{"id":"bus","x":63.4,"y":57.5,"title":"Bushaltestelle","de":"Остановка автобуса","items":[["Bushaltestelle","Остановка автобуса — за блоком 7, на Buchenstraße (значок H на карте)."]]},{"id":"wlan","x":25.9,"y":59.3,"title":"WLAN","de":"Wi-Fi","items":[["WLAN","Wi-Fi на игровой площадке у блоков B и E."]]}];
 
   var ANKER_MAP_SVG = [
     '<svg xmlns="http://www.w3.org/2000/svg" class="anker-map-svg" viewBox="0 0 1160 1200" role="img" aria-label="План ANKER-Zentrum Bamberg">',
@@ -864,6 +1694,10 @@
     '<path d="M312.8 197.2L327.0 256.3L291.0 264.9L276.8 205.8Z" fill="#bea6df" stroke="#7f5bb5" stroke-width="2" stroke-linejoin="round"/>',
     '<path d="M545 92L558 130L467 175L453 157L421 171L451 246L427 258L381 173Z" fill="#bea6df" stroke="#7f5bb5" stroke-width="2" stroke-linejoin="round"/>',
     '<path d="M326.4 242.4L357.4 295.0L327.9 312.4L296.8 259.9Z" fill="#bea6df" stroke="#7f5bb5" stroke-width="2" stroke-linejoin="round"/>',
+    '<g class="map-stand-mark" aria-hidden="true">',
+    '<circle cx="320" cy="888" r="13" fill="#d6362c" stroke="#ffffff" stroke-width="4"/>',
+    '<text x="316" y="940" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="26" font-weight="800" fill="#a8231b" stroke="#ffffff" stroke-width="6" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">стенд</text>',
+    '</g>',
     '<g font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#33506b" text-anchor="middle">',
     '<text x="340.7" y="1025">1</text>',
     '<text x="501.3" y="1000.5">3</text>',
@@ -996,6 +1830,7 @@
         '</div>' +
       '</form>' +
       '<div id="calc-result" class="result-wrap" aria-live="polite"></div>' +
+      myDatesHtml() +
       '<div class="note note--info"><strong>Как считаем.</strong> День вручения не считается, отсчёт идёт со следующего дня. Срок в неделях заканчивается в тот же день недели, срок в месяцах — в то же число следующего месяца (если такого числа нет — в последний день месяца). Если последний день выпадает на субботу, воскресенье или праздник, срок обычно переносится на следующий рабочий день. Общегерманские праздники учитываются всегда, праздники земли — если она выбрана.</div>' +
       '<p class="hint">Введённая дата, тип срока и земля сохраняются только в этом браузере и никуда не отправляются.</p>' +
       disclaimerHtml() +
@@ -1040,9 +1875,13 @@
     var law = lawsDb.laws[n[0]];
     var h = '<article class="view norm">';
     h += '<div class="norm-head">';
+    h += '<div class="norm-head-text">';
     h += '<p class="norm-law">' + esc(law[0]) + ' · ' + esc(law[1]) + '</p>';
     h += '<h1 class="view-title">' + esc(n[1]) + (n[2] ? ' ' + esc(n[2]) : '') + '</h1>';
     h += '</div>';
+    h += favButtonHtml(isFavorite('norm', normStableKey(n)), 'data-fav-kind="norm" data-fav-index="' + index + '"');
+    h += '</div>';
+    h += '<p id="fav-status" class="fav-status" role="status" aria-live="polite"></p>';
     var sum = summaryOf(index);
     if (sum) {
       h += '<div class="norm-summary"><strong>Кратко по-русски</strong> <span class="norm-summary-note">(не официальный перевод)</span><p>' + esc(sum) + '</p></div>';
@@ -1221,11 +2060,13 @@
     return '<section class="view">' +
       '<h1 class="view-title">О приложении</h1>' +
       '<p class="lead">Прототип путеводителя по законам Германии для людей, которые проходят процедуру Asyl. Версия ' + esc(v) + '.</p>' +
+      '<p class="about-meta">Разработчик: Михаил Ермаков</p>' +
 
       section('Приватность', li([
         'Нет регистрации, аккаунтов, рекламы и аналитики.',
         'Приложение не отправляет данные на сервер: все файлы и тексты уже лежат в телефоне.',
         'Введённая в калькуляторе дата, тип срока и земля сохраняются только в памяти этого браузера (localStorage) — чтобы не вводить их заново. Их можно удалить кнопкой ниже.',
+        'Избранное и сроки хранятся только на устройстве (в этом браузере) и никуда не отправляются.',
         'Приложение не скачивает ничего из интернета: ни шрифтов, ни картинок, ни скриптов.'
       ]) +
       '<button type="button" id="clear-data" class="btn btn--ghost btn--small">Удалить сохранённые данные</button>' +
@@ -1250,15 +2091,127 @@
       section('Что не работает на iPhone (Safari)', li([
         'Приложение не устанавливается из App Store и не открывается как файл. Его добавляют через «Поделиться» → «На экран Домой» и только с сайта, открытого по HTTPS (например, GitHub Pages).',
         'Если открыть приложение по обычному http-адресу (например, по IP компьютера в той же сети), Safari на iPhone не включит офлайн-режим и установка на экран «Домой» не даст полноценную автономную работу. Нужен HTTPS.',
-        'На iPhone нет push-уведомлений от приложения и напоминаний о сроках: приложение не следит за датами и не пишет вам.',
+        'Приложение само не присылает push-уведомлений и не следит за датами. Напоминания о сохранённых сроках можно добавить в календарь телефона кнопкой «В календарь» — их пришлёт календарь.',
         'Нет фонового обновления: новые версии подтягиваются, только когда вы открываете приложение с интернетом.',
-        'Нет синхронизации между устройствами и резервной копии. Если удалить значок с экрана «Домой» или очистить данные Safari, сохранённые в калькуляторе дата и настройки исчезнут.',
+        'Нет синхронизации между устройствами и резервной копии. Если удалить значок с экрана «Домой» или очистить данные Safari, сохранённые избранное, сроки и настройки калькулятора исчезнут.',
         'Калькулятор не заменяет проверку письма и консультацию: он не знает, что написано в вашем Rechtsbehelfsbelehrung.'
       ])) +
 
       disclaimerHtml() +
       '<p class="hint center">Прототип · Без регистрации · Без отправки данных на сервер</p>' +
     '</section>';
+  }
+
+  /* ---------- Ещё: поделиться и QR ---------- */
+
+  function renderMore() {
+    var v = DATA.version || '0.1.0';
+    var favCount = loadFavorites().length;
+    return '<section class="view more-view">' +
+      '<h1 class="view-title">Ещё</h1>' +
+      '<div class="more-list">' +
+        '<a class="more-card" href="#/favorites">' +
+          '<span class="more-icon" aria-hidden="true">' +
+            STAR_SVG +
+          '</span>' +
+          '<span class="more-card-title">Избранное' + (favCount ? ' <span class="more-count">' + favCount + '</span>' : '') + '</span>' +
+          '<span class="more-chev" aria-hidden="true">›</span>' +
+        '</a>' +
+        '<a class="more-card" href="#/about">' +
+          '<span class="more-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="8.7"/><path d="M12 11v5.3"/><circle cx="12" cy="7.7" r="0.9" fill="currentColor" stroke="none"/></svg>' +
+          '</span>' +
+          '<span class="more-card-title">О приложении и приватности</span>' +
+          '<span class="more-chev" aria-hidden="true">›</span>' +
+        '</a>' +
+        '<button type="button" class="more-card" id="share-app">' +
+          '<span class="more-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="6" cy="12" r="2.4"/><circle cx="17.5" cy="5.5" r="2.4"/><circle cx="17.5" cy="18.5" r="2.4"/><path d="m8.2 10.8 7.1-4.1M8.2 13.2l7.1 4.1"/></svg>' +
+          '</span>' +
+          '<span class="more-card-title">Поделиться приложением</span>' +
+          '<span class="more-chev" aria-hidden="true">›</span>' +
+        '</button>' +
+      '</div>' +
+      '<p id="share-status" class="more-status" role="status" aria-live="polite"></p>' +
+      '<section class="qr-card" aria-label="QR-код приложения">' +
+        '<div class="qr-frame"><img src="qr.svg" width="296" height="296" alt="QR-код для открытия путеводителя"></div>' +
+        '<p class="qr-caption">Наведите камеру, чтобы открыть путеводитель</p>' +
+        '<a class="qr-link" href="' + APP_URL + '" target="_blank" rel="noopener noreferrer">' + APP_URL + '</a>' +
+      '</section>' +
+      '<p class="more-version">Версия ' + esc(v) + '</p>' +
+    '</section>';
+  }
+
+  function setShareStatus(status, text, isError) {
+    if (!status) return;
+    status.textContent = text;
+    status.classList.toggle('is-error', !!isError);
+  }
+
+  function copyPlain(text, done) {
+    function fallback() {
+      var ok = false;
+      var ta = null;
+      try {
+        ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+      done(ok);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function initMore() {
+    var btn = document.getElementById('share-app');
+    var status = document.getElementById('share-status');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      function copyLink() {
+        copyPlain(APP_URL, function (ok) {
+          setShareStatus(status, ok ? 'Ссылка скопирована' : 'Не удалось скопировать. Скопируйте ссылку ниже.', !ok);
+        });
+      }
+      if (navigator.share) {
+        try {
+          var sharing = navigator.share({
+            title: 'Путеводитель по Asyl',
+            text: 'Путеводитель по законам Германии для Asyl',
+            url: APP_URL
+          });
+          if (sharing && sharing.then) {
+            sharing.then(function () {
+              setShareStatus(status, 'Готово', false);
+            }, function (err) {
+              if (err && err.name === 'AbortError') {
+                setShareStatus(status, '', false);
+                return;
+              }
+              copyLink();
+            });
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          copyLink();
+        }
+      } else {
+        copyLink();
+      }
+    });
   }
 
   /* ---------- Роутер ---------- */
@@ -1272,8 +2225,42 @@
     if (parts[0] === 'n' && parts[1]) return { name: 'norm', index: parseInt(parts[1], 10) };
     if (parts[0] === 'calc') return { name: 'calc' };
     if (parts[0] === 'map') return { name: 'map' };
+    if (parts[0] === 'more') return { name: 'more' };
+    if (parts[0] === 'favorites') return { name: 'favorites' };
     if (parts[0] === 'about') return { name: 'about' };
     return { name: 'home' };
+  }
+
+  function navSectionFor(route) {
+    if (route.name === 'home' || route.name === 'situation') return 'home';
+    if (route.name === 'search' || route.name === 'norm') return 'search';
+    if (route.name === 'map') return 'map';
+    if (route.name === 'calc') return 'calc';
+    if (route.name === 'more' || route.name === 'favorites' || route.name === 'about') return 'more';
+    return 'home';
+  }
+
+  function updateNavBubble(active) {
+    if (!bottomNav || !navBubble) return;
+    var item = null;
+    bottomNavItems.forEach(function (it) {
+      if (it.getAttribute('data-nav') === active) item = it;
+    });
+    if (!item) return;
+    var navRect = bottomNav.getBoundingClientRect();
+    var r = item.getBoundingClientRect();
+    var x = r.left - navRect.left - bottomNav.clientLeft + (r.width - navBubble.offsetWidth) / 2;
+    navBubble.style.transform = 'translate3d(' + Math.round(x) + 'px, 0, 0)';
+    navBubble.style.opacity = active === 'map' ? '0' : '1';
+  }
+
+  function updateBottomNav(route) {
+    var active = navSectionFor(route);
+    bottomNavItems.forEach(function (item) {
+      if (item.getAttribute('data-nav') === active) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
+    updateNavBubble(active);
   }
 
   var currentRoute = null;
@@ -1326,6 +2313,19 @@
       setBack(true);
       document.title = 'Калькулятор сроков — Путеводитель по Asyl';
       initCalc();
+    } else if (route.name === 'more') {
+      app.innerHTML = renderMore();
+      topTitle.textContent = 'Ещё';
+      setBack(true);
+      document.title = 'Ещё — Путеводитель по Asyl';
+      initMore();
+    } else if (route.name === 'favorites') {
+      app.innerHTML = renderFavorites();
+      topTitle.textContent = 'Избранное';
+      setBack(true);
+      backLink.href = '#/more';
+      document.title = 'Избранное — Путеводитель по Asyl';
+      initFavorites();
     } else if (route.name === 'about') {
       app.innerHTML = renderAbout();
       topTitle.textContent = 'О приложении';
@@ -1339,6 +2339,7 @@
       document.title = 'Путеводитель по Asyl';
     }
 
+    updateBottomNav(route);
     window.scrollTo(0, 0);
   }
 
@@ -1379,6 +2380,11 @@
   }
 
   app.addEventListener('click', function (e) {
+    var favBtn = e.target && e.target.closest ? e.target.closest('[data-fav-kind]') : null;
+    if (favBtn) {
+      toggleFavoriteFromButton(favBtn);
+      return;
+    }
     var btn = e.target && e.target.closest ? e.target.closest('.copy-btn') : null;
     if (!btn) return;
     copyText(btn.getAttribute('data-copy') || '', btn);
@@ -1446,6 +2452,8 @@
       clearState();
       resultBox.innerHTML = '';
     });
+
+    initMyDates();
   }
 
   /* ---------- О приложении ---------- */
@@ -1456,9 +2464,13 @@
     if (!btn) return;
     btn.addEventListener('click', function () {
       clearState();
+      try {
+        localStorage.removeItem(FAVORITES_KEY);
+        localStorage.removeItem(DEADLINES_KEY);
+      } catch (e) { /* ignore */ }
       btn.textContent = 'Сохранённые данные удалены';
       btn.disabled = true;
-      if (status) status.textContent = 'Дата, тип срока и земля из калькулятора удалены с этого устройства.';
+      if (status) status.textContent = 'Избранное, сроки и данные калькулятора удалены с этого устройства.';
     });
   }
 
@@ -1475,6 +2487,21 @@
 
   window.addEventListener('hashchange', render);
   render();
+
+  if (bottomNav) {
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () { bottomNav.classList.add('is-ready'); });
+    });
+    window.addEventListener('resize', function () {
+      bottomNav.classList.remove('is-ready');
+      var active = null;
+      bottomNavItems.forEach(function (it) {
+        if (it.hasAttribute('aria-current')) active = it.getAttribute('data-nav');
+      });
+      if (active) updateNavBubble(active);
+      window.requestAnimationFrame(function () { bottomNav.classList.add('is-ready'); });
+    });
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

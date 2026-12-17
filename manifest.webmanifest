@@ -7,8 +7,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#eef3fa",
-  "theme_color": "#1450a3",
+  "background_color": "#eef5fc",
+  "theme_color": "#0a4fd0",
   "categories": ["education", "lifestyle"],
   "icons": [
     {
