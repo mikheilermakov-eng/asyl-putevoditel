@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '0.1.0' };
+  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '0.8.1' };
   var situationsById = {};
   DATA.situations.forEach(function (s) { situationsById[s.id] = s; });
 
@@ -1219,7 +1219,7 @@
     var lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Putevoditel po Asyl//Sroki 0.7.0//RU',
+      'PRODID:-//Putevoditel po Asyl//Sroki 0.8.1//RU',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH'
     ];
@@ -1458,26 +1458,26 @@
   }
 
   var HOME_GROUPS = [
-    { id: 'urgent', title: 'Срочно', ids: ['letter', 'refusal', 'police'] },
-    { id: 'daily', title: 'Повседневное', ids: ['doctor', 'work', 'payments', 'relocation', 'contracts'] }
+    { id: 'urgent', title: 'Срочно', ids: ['letter', 'refusal', 'police', 'interview', 'dublin', 'lost-doc'] },
+    { id: 'daily', title: 'Повседневное', ids: ['doctor', 'work', 'payments', 'relocation', 'contracts', 'positive', 'kids-school'] }
   ];
 
-  function renderHome() {
-    function tile(s) {
-      return '<a class="tile' + (s.urgent ? ' tile--urgent' : '') + '" href="#/s/' + encodeURIComponent(s.id) + '">' +
-        '<span class="tile-icon" aria-hidden="true">' + s.icon + '</span>' +
-        '<span class="tile-text">' +
-          '<span class="tile-title">' + esc(s.title) + '</span>' +
-          '<span class="tile-sub">' + esc(s.short) + '</span>' +
-        '</span>' +
-        '<span class="tile-chev" aria-hidden="true">›</span>' +
-      '</a>';
-    }
+  function situationTile(s) {
+    return '<a class="tile' + (s.urgent ? ' tile--urgent' : '') + '" href="#/s/' + encodeURIComponent(s.id) + '">' +
+      '<span class="tile-icon" aria-hidden="true">' + s.icon + '</span>' +
+      '<span class="tile-text">' +
+        '<span class="tile-title">' + esc(s.title) + '</span>' +
+        '<span class="tile-sub">' + esc(s.short) + '</span>' +
+      '</span>' +
+      '<span class="tile-chev" aria-hidden="true">›</span>' +
+    '</a>';
+  }
 
+  function renderHome() {
     var groups = HOME_GROUPS.map(function (g) {
       var items = g.ids.map(function (id) { return situationsById[id]; })
         .filter(function (s) { return !!s; })
-        .map(tile)
+        .map(situationTile)
         .join('');
       return '<section class="home-group" aria-labelledby="group-' + g.id + '">' +
         '<h2 class="group-title' + (g.id === 'urgent' ? ' group-title--urgent' : '') + '" id="group-' + g.id + '">' + esc(g.title) + '</h2>' +
@@ -1507,6 +1507,14 @@
       '<h1 class="view-title">Что случилось?</h1>' +
       '<p class="lead">Выберите ситуацию. Объясним простыми словами, что делать, какие сроки и что сказать в ведомстве.</p>' +
       '<div class="note note--warn"><strong>Это ориентир, а не юридическая консультация.</strong> При отказе и депортации (Abschiebung) срочно идите в Beratung или к адвокату.</div>' +
+      '<a class="wizard-cta" href="#/wizard">' +
+        '<span class="wizard-cta-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4.2a7.3 7.3 0 0 0-5.6 12L5 20l3.9-1.3A7.3 7.3 0 1 0 12 4.2Z"/><path d="M9.6 9.7a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9"/><circle cx="12" cy="16.6" r="0.9" fill="currentColor" stroke="none"/></svg></span>' +
+        '<span class="wizard-cta-text">' +
+          '<span class="wizard-cta-title">Что случилось?</span>' +
+          '<span class="wizard-cta-sub">Мастер: 2–3 вопроса — и план действий</span>' +
+        '</span>' +
+        '<span class="wizard-cta-chev" aria-hidden="true">›</span>' +
+      '</a>' +
       nearestHtml +
       groups +
       '<p class="hint center">Работает офлайн · Без регистрации · Данные не отправляются на сервер</p>' +
@@ -1575,6 +1583,419 @@
     return h;
   }
 
+
+  /* ---------- 0.8.0: мастер «Что случилось?» ---------- */
+
+  var wizardStateOverride = null;
+
+  function wizardCfg() {
+    return (DATA && DATA.wizard) ? DATA.wizard : null;
+  }
+
+  function wizardStateId() {
+    var st = loadState();
+    var id = wizardStateOverride || (st && st.state) || 'by';
+    for (var i = 0; i < DATA.states.length; i++) {
+      if (DATA.states[i].id === id) return id;
+    }
+    return 'by';
+  }
+
+  function wizardProgressHtml(step) {
+    var idx = step === 'refusal' ? 2 : (step === 'letter' ? 1 : 0);
+    var segs = '';
+    for (var i = 0; i < 3; i++) {
+      segs += '<span class="wizard-progress-seg' + (i <= idx ? ' is-on' : '') + '"></span>';
+    }
+    return '<div class="wizard-progress">' +
+      '<div class="wizard-progress-track" aria-hidden="true">' + segs + '</div>' +
+      '<div class="wizard-progress-text">Вопрос ' + (idx + 1) + ' из 3</div>' +
+    '</div>';
+  }
+
+  function renderWizardStep(stepId) {
+    var w = wizardCfg();
+    var step = w && w.steps ? w.steps[stepId] : null;
+    if (!step || step.date) {
+      if (stepId === 'start') {
+        return '<section class="view"><h1 class="view-title">Мастер</h1><p class="lead">Мастер временно недоступен.</p><a class="btn btn--primary" href="#/">← На главную</a></section>';
+      }
+      return renderWizardStep('start');
+    }
+    var opts = step.options.map(function (o) {
+      var href = o.next ? ('#/wizard/' + o.next) : ('#/wizard/r/' + o.result);
+      return '<a class="wizard-option" href="' + href + '">' +
+        '<span class="wizard-option-text">' + esc(o.label) + '</span>' +
+        '<span class="wizard-option-chev" aria-hidden="true">›</span>' +
+      '</a>';
+    }).join('');
+    var back = stepId === 'letter'
+      ? '<a class="wizard-back" href="#/wizard">‹ Назад</a>'
+      : '<a class="wizard-back" href="#/">← На главную</a>';
+    var hint = stepId === 'start'
+      ? 'Иногда достаточно одного ответа. Ответы никуда не отправляются и не сохраняются.'
+      : 'Ответы никуда не отправляются и не сохраняются.';
+    return '<section class="view wizard">' +
+      '<div class="wizard-top">' + back + wizardProgressHtml(stepId) + '</div>' +
+      '<h1 class="view-title wizard-question" id="wizard-title" tabindex="-1">' + esc(step.title) + '</h1>' +
+      '<p class="lead">' + esc(step.lead) + '</p>' +
+      '<div class="wizard-options">' + opts + '</div>' +
+      '<p class="hint">' + esc(hint) + '</p>' +
+    '</section>';
+  }
+
+  function renderWizardDateStep() {
+    var w = wizardCfg();
+    var step = w && w.steps ? w.steps.refusal : null;
+    if (!step) return renderWizardStep('start');
+    var today = ymd(startOfToday());
+    return '<section class="view wizard">' +
+      '<div class="wizard-top">' +
+        '<a class="wizard-back" href="#/wizard/letter">‹ Назад</a>' +
+        wizardProgressHtml('refusal') +
+      '</div>' +
+      '<h1 class="view-title wizard-question" id="wizard-title" tabindex="-1">' + esc(step.title) + '</h1>' +
+      '<p class="lead">' + esc(step.lead) + '</p>' +
+      '<form id="wizard-date-form" class="wizard-date-form" novalidate>' +
+        '<label class="field">' +
+          '<span class="field-label">Дата вручения письма</span>' +
+          '<input type="date" id="wizard-date" class="input" max="' + today + '" required>' +
+        '</label>' +
+        '<div class="wizard-chips" aria-label="Быстрый выбор даты">' +
+          '<button type="button" class="wizard-chip" data-wizard-quick="0">Сегодня</button>' +
+          '<button type="button" class="wizard-chip" data-wizard-quick="-1">Вчера</button>' +
+          '<button type="button" class="wizard-chip" data-wizard-quick="-7">Неделю назад</button>' +
+          '<button type="button" class="wizard-chip" data-wizard-quick="-30">Месяц назад</button>' +
+        '</div>' +
+        '<button type="submit" class="btn btn--primary">Показать сроки</button>' +
+        '<p id="wizard-date-status" class="hint" role="status" aria-live="polite"></p>' +
+      '</form>' +
+      '<p class="hint">Дата вручения — не дата, которая стоит в письме. Обычно она на конверте или в уведомлении.</p>' +
+    '</section>';
+  }
+
+  function wizardStateOptionsHtml(selected) {
+    return DATA.states.map(function (s) {
+      return '<option value="' + esc(s.id) + '"' + (s.id === selected ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+    }).join('');
+  }
+
+  function wizardShiftMeta(r) {
+    if (!r.shifted) return '';
+    var names = r.skipped.map(function (s) { return s.name; }).join(', ');
+    return 'Последний день выпадал на ' + names + ' — перенесён на следующий рабочий день.';
+  }
+
+  function wizardDlCardHtml(title, finalDate, st, meta) {
+    var cls = st.cls === 'over' ? ' wizard-dl--over' : ((st.cls === 'soon' || st.cls === 'today') ? ' wizard-dl--soon' : '');
+    return '<div class="wizard-dl' + cls + '">' +
+      '<div class="wizard-dl-title">' + esc(title) + '</div>' +
+      '<div class="wizard-dl-date">' + esc(fmtLong(finalDate)) + '</div>' +
+      '<span class="wizard-dl-badge wizard-dl-badge--' + st.cls + '">' + esc(st.text) + '</span>' +
+      (meta ? '<div class="wizard-dl-meta">' + esc(meta) + '</div>' : '') +
+    '</div>';
+  }
+
+  function renderWizardRefusal(dateStr) {
+    var w = wizardCfg();
+    var cfg = w && w.results ? w.results.refusal : null;
+    var delivery = parseISODate(dateStr);
+    if (!delivery || !cfg) return renderWizardDateStep();
+    var state = wizardStateId();
+    var klageType = calcTypeById('klage');
+    var evidType = calcTypeById('evidence');
+    var klage = calcDeadline(delivery, klageType, state);
+    var evid = calcDeadline(delivery, evidType, state);
+    var kSt = deadlineStatus(klage.final);
+    var eSt = deadlineStatus(evid.final);
+    var overdue = kSt.diff < 0;
+    var kMeta = '§ 74 AsylG' + (wizardShiftMeta(klage) ? ' · ' + wizardShiftMeta(klage) : '');
+    var eMeta = '§ 74 AsylG' + (wizardShiftMeta(evid) ? ' · ' + wizardShiftMeta(evid) : '');
+
+    var h = '<article class="view wizard wizard-result">';
+    h += '<div class="wizard-top"><button type="button" class="wizard-back" data-wizard-back="#/wizard/refusal">‹ Назад</button></div>';
+    h += '<p class="wizard-kicker">Результат мастера</p>';
+    h += '<h1 class="view-title" id="wizard-title" tabindex="-1">' + esc(cfg.title) + '</h1>';
+    h += section('Что это значит', cfg.meaning.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join(''));
+    h += section('Что делать сейчас', '<ol class="steps">' + cfg.steps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>');
+
+    var dl = '';
+    if (overdue) {
+      dl += '<div class="note note--danger"><strong>Срок на иск уже прошёл.</strong> Не ждите: сегодня же обратитесь в Beratung или к адвокату по миграционному праву. Возьмите письмо и конверт.</div>';
+    } else if (kSt.diff <= 3) {
+      dl += '<div class="note note--warn"><strong>Срок почти вышел.</strong> Не откладывайте: сегодня же идите в Beratung или к адвокату.</div>';
+    }
+    dl += '<p class="wizard-dl-lead">Дата вручения: <strong>' + esc(fmtLong(delivery)) + '</strong></p>';
+    dl += wizardDlCardHtml('Иск (Klage) — 2 недели', klage.final, kSt, kMeta);
+    dl += wizardDlCardHtml('Доказательства — 1 месяц', evid.final, eSt, eMeta);
+    dl += '<label class="field wizard-state-field">' +
+      '<span class="field-label">Земля (для праздников)</span>' +
+      '<select id="wizard-state" class="input">' + wizardStateOptionsHtml(state) + '</select>' +
+      '<span class="field-hint">По умолчанию выбрана Бавария. Если ваша земля другая — смените, даты пересчитаются.</span>' +
+    '</label>';
+    dl += '<div class="wizard-actions">' +
+      '<button type="button" class="btn btn--primary" data-wizard-save="refusal" data-wizard-date="' + esc(dateStr) + '">Добавить в мои сроки</button>' +
+      '<button type="button" class="btn btn--ghost" data-wizard-ics="refusal" data-wizard-date="' + esc(dateStr) + '">В календарь</button>' +
+    '</div>';
+    dl += '<p id="wizard-status" class="hint" role="status" aria-live="polite"></p>';
+    h += section('Срок', dl);
+
+    h += '<div class="wizard-actions wizard-actions--links">' +
+      '<a class="btn btn--primary" href="#/s/refusal">Открыть ситуацию «Пришёл отказ»</a>' +
+      '<a class="btn btn--ghost" href="#/search?q=' + encodeURIComponent(cfg.search.q) + '">' + esc(cfg.search.label) + '</a>' +
+      '<a class="btn btn--ghost" href="#/map">Карта: Beratung, блок E</a>' +
+      '<a class="btn btn--ghost" href="#/calc">Мои сроки и калькулятор</a>' +
+      '<a class="btn btn--ghost" href="#/wizard/refusal">← Изменить дату вручения</a>' +
+      '<a class="btn btn--ghost" href="#/wizard">← В начало мастера</a>' +
+    '</div>';
+    h += '<p class="hint">Сроки считаются примерно, проверяйте дату в письме. Это не юридическая консультация.</p>';
+    h += disclaimerHtml();
+    h += '</article>';
+    return h;
+  }
+
+  function renderWizardDeadlineForm(kind) {
+    if (kind === 'interview') {
+      return '<div class="wizard-deadline-form">' +
+        '<label class="field">' +
+          '<span class="field-label">Дата интервью</span>' +
+          '<input type="date" id="wizard-interview-date" class="input">' +
+          '<span class="field-hint">Дата и время указаны в приглашении. Добавим её в «Мои сроки» и в календарь.</span>' +
+        '</label>' +
+        '<div class="wizard-actions">' +
+          '<button type="button" class="btn btn--primary" data-wizard-save="interview">Добавить в мои сроки</button>' +
+          '<button type="button" class="btn btn--ghost" data-wizard-ics="interview">В календарь</button>' +
+        '</div>' +
+        '<p id="wizard-status" class="hint" role="status" aria-live="polite"></p>' +
+      '</div>';
+    }
+    if (kind === 'letter') {
+      return '<div class="wizard-deadline-form">' +
+        '<label class="field">' +
+          '<span class="field-label">Дата вручения письма</span>' +
+          '<input type="date" id="wizard-doc-date" class="input">' +
+        '</label>' +
+        '<label class="field">' +
+          '<span class="field-label">Срок в днях</span>' +
+          '<input type="number" id="wizard-doc-days" class="input" min="1" max="3650" step="1" inputmode="numeric" value="14">' +
+          '<span class="field-hint">Посмотрите срок в письме и введите число дней. Отсчёт идёт со следующего дня после вручения.</span>' +
+        '</label>' +
+        '<label class="field">' +
+          '<span class="field-label">Земля (для праздников)</span>' +
+          '<select id="wizard-doc-state" class="input">' + wizardStateOptionsHtml(wizardStateId()) + '</select>' +
+          '<span class="field-hint">Необязательно. Если не знаете — оставьте Баварию.</span>' +
+        '</label>' +
+        '<div class="wizard-actions">' +
+          '<button type="button" class="btn btn--primary" data-wizard-save="letter">Добавить в мои сроки</button>' +
+          '<button type="button" class="btn btn--ghost" data-wizard-ics="letter">В календарь</button>' +
+        '</div>' +
+        '<p id="wizard-status" class="hint" role="status" aria-live="polite"></p>' +
+      '</div>';
+    }
+    return '';
+  }
+
+  function renderAllSituationsHtml() {
+    return HOME_GROUPS.map(function (g) {
+      var items = g.ids.map(function (id) { return situationsById[id]; })
+        .filter(function (s) { return !!s; })
+        .map(situationTile)
+        .join('');
+      return '<section class="home-group" aria-labelledby="wgroup-' + g.id + '">' +
+        '<h2 class="group-title' + (g.id === 'urgent' ? ' group-title--urgent' : '') + '" id="wgroup-' + g.id + '">' + esc(g.title) + '</h2>' +
+        '<nav class="tiles" aria-label="' + esc(g.title) + '">' + items + '</nav>' +
+      '</section>';
+    }).join('');
+  }
+
+  function renderWizardResult(id, dateStr) {
+    if (id === 'refusal') return renderWizardRefusal(dateStr);
+    var w = wizardCfg();
+    var cfg = w && w.results ? w.results[id] : null;
+    if (!cfg) return renderWizardStep('start');
+    var fallback = (id === 'docs' || id === 'payments' || id === 'letterhelp') ? '#/wizard/letter' : '#/wizard';
+    var h = '<article class="view wizard wizard-result">';
+    h += '<div class="wizard-top"><button type="button" class="wizard-back" data-wizard-back="' + fallback + '">‹ Назад</button></div>';
+    h += '<p class="wizard-kicker">Результат мастера</p>';
+    h += '<h1 class="view-title" id="wizard-title" tabindex="-1">' + esc(cfg.title) + '</h1>';
+    h += section('Что это значит', cfg.meaning.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join(''));
+    if (cfg.steps && cfg.steps.length) {
+      h += section('Что делать сейчас', '<ol class="steps">' + cfg.steps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>');
+    }
+    if (cfg.all) h += renderAllSituationsHtml();
+    if (cfg.deadline) h += section('Срок', renderWizardDeadlineForm(cfg.deadline));
+
+    var actions = '';
+    if (cfg.situation) {
+      var s = situationsById[cfg.situation];
+      actions += '<a class="btn btn--primary" href="#/s/' + encodeURIComponent(cfg.situation) + '">Открыть ситуацию' + (s ? ' «' + esc(s.title) + '»' : '') + '</a>';
+    }
+    if (cfg.all) actions += '<a class="btn btn--primary" href="#/search">Поиск по законам</a>';
+    if (cfg.search) actions += '<a class="btn btn--ghost" href="#/search?q=' + encodeURIComponent(cfg.search.q) + '">' + esc(cfg.search.label) + '</a>';
+    if (cfg.map) actions += '<a class="btn btn--ghost" href="#/map">Карта: Beratung, блок E</a>';
+    if (cfg.deadline) actions += '<a class="btn btn--ghost" href="#/calc">Мои сроки и калькулятор</a>';
+    actions += '<a class="btn btn--ghost" href="#/wizard">← В начало мастера</a>';
+    h += '<div class="wizard-actions wizard-actions--links">' + actions + '</div>';
+    h += '<p class="hint">Сроки считаются примерно, проверяйте дату в письме. Это не юридическая консультация.</p>';
+    h += disclaimerHtml();
+    h += '</article>';
+    return h;
+  }
+
+  function renderWizard(route) {
+    if (!wizardCfg()) {
+      return '<section class="view"><h1 class="view-title">Мастер</h1><p class="lead">Мастер временно недоступен.</p><a class="btn btn--primary" href="#/">← На главную</a></section>';
+    }
+    if (route.result) return renderWizardResult(route.result, route.date || '');
+    if (route.step === 'refusal') {
+      if (route.date) return renderWizardRefusal(route.date);
+      return renderWizardDateStep();
+    }
+    if (route.step === 'letter') return renderWizardStep('letter');
+    return renderWizardStep('start');
+  }
+
+  function setWizardStatus(text, isError) {
+    var el = document.getElementById('wizard-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('is-error', !!isError);
+  }
+
+  function readWizardDeadline(type) {
+    var dateStr = '';
+    var days = null;
+    var state = null;
+    if (type === 'refusal') {
+      var btn = document.querySelector('[data-wizard-save="refusal"]');
+      dateStr = btn ? (btn.getAttribute('data-wizard-date') || '') : '';
+      state = wizardStateId();
+    } else if (type === 'interview') {
+      var i = document.getElementById('wizard-interview-date');
+      dateStr = i ? i.value : '';
+    } else if (type === 'letter') {
+      var d = document.getElementById('wizard-doc-date');
+      var n = document.getElementById('wizard-doc-days');
+      var sel = document.getElementById('wizard-doc-state');
+      dateStr = d ? d.value : '';
+      var rawDays = n ? String(n.value).trim() : '';
+      days = /^\d+$/.test(rawDays) ? parseInt(rawDays, 10) : 0;
+      state = (sel && sel.value) ? sel.value : null;
+    }
+    return { date: dateStr, days: days, state: state };
+  }
+
+  function buildWizardItem(type) {
+    var v = readWizardDeadline(type);
+    var d = parseISODate(v.date);
+    if (!d) return { error: type === 'interview' ? 'Сначала выберите дату интервью.' : 'Сначала выберите дату вручения.' };
+    if (type !== 'interview' && d.getTime() > startOfToday().getTime()) {
+      return { error: 'Дата вручения не может быть в будущем.' };
+    }
+    if (type === 'letter' && !(v.days >= 1 && v.days <= 3650)) {
+      return { error: 'Введите срок в днях: целое число от 1 до 3650.' };
+    }
+    var item = {
+      id: 'dl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+      type: type,
+      title: '',
+      date: v.date,
+      days: type === 'letter' ? v.days : null,
+      state: v.state,
+      createdAt: Date.now()
+    };
+    var info = deadlineInfo(item);
+    if (!info) return { error: 'Не удалось посчитать срок. Проверьте данные.' };
+    return { item: item, info: info };
+  }
+
+  function handleWizardSave(type, btn) {
+    var built = buildWizardItem(type);
+    if (built.error) { setWizardStatus(built.error, true); return; }
+    var list = loadDeadlines();
+    list.push(built.item);
+    if (!saveDeadlines(list)) { setWizardStatus('Не удалось сохранить: память браузера недоступна.', true); return; }
+    var info = built.info;
+    var st = deadlineStatus(info.primary);
+    if (btn) { btn.disabled = true; btn.textContent = 'Добавлено в мои сроки'; }
+    setWizardStatus('Добавлено: ' + info.title + ' — ' + fmtLong(info.primary) + ' (' + st.text + '). Срок появился в разделе «Мои сроки».', false);
+  }
+
+  function handleWizardIcs(type) {
+    var built = buildWizardItem(type);
+    if (built.error) { setWizardStatus(built.error, true); return; }
+    var info = built.info;
+    if (!info.events.length) { setWizardStatus('Не удалось подготовить событие для календаря.', true); return; }
+    exportIcsFile('asyl-' + type + '-' + built.item.date + '.ics', info.events);
+    setWizardStatus('Файл календаря сохранён. На iPhone он откроется в «Календаре», на Android — в Google Calendar.', false);
+  }
+
+  function initWizard() {
+    var title = document.getElementById('wizard-title');
+    if (title && title.focus) {
+      try { title.focus({ preventScroll: true }); } catch (e) { title.focus(); }
+    }
+
+    var backBtn = document.querySelector('[data-wizard-back]');
+    if (backBtn) {
+      backBtn.addEventListener('click', function () {
+        var fallback = backBtn.getAttribute('data-wizard-back') || '#/wizard';
+        if (previousRoute && previousRoute.name === 'wizard') history.back();
+        else location.hash = fallback;
+      });
+    }
+
+    var dateForm = document.getElementById('wizard-date-form');
+    if (dateForm) {
+      var input = document.getElementById('wizard-date');
+      var status = document.getElementById('wizard-date-status');
+      var go = function () {
+        var raw = input ? input.value : '';
+        var d = parseISODate(raw);
+        if (!d) {
+          if (status) status.textContent = 'Сначала выберите дату вручения.';
+          if (input) input.focus();
+          return;
+        }
+        if (d.getTime() > startOfToday().getTime()) {
+          if (status) status.textContent = 'Дата вручения не может быть в будущем.';
+          if (input) input.focus();
+          return;
+        }
+        location.hash = '#/wizard/refusal/' + raw;
+      };
+      dateForm.addEventListener('submit', function (e) { e.preventDefault(); go(); });
+      var quick = dateForm.querySelectorAll('[data-wizard-quick]');
+      Array.prototype.forEach.call(quick, function (btn) {
+        btn.addEventListener('click', function () {
+          var offset = parseInt(btn.getAttribute('data-wizard-quick'), 10) || 0;
+          if (input) input.value = ymd(addDays(startOfToday(), offset));
+          go();
+        });
+      });
+    }
+
+    var stateSel = document.getElementById('wizard-state');
+    if (stateSel) {
+      stateSel.addEventListener('change', function () {
+        wizardStateOverride = stateSel.value || 'by';
+        render();
+      });
+    }
+
+    var saveBtn = document.querySelector('[data-wizard-save]');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', function () {
+        handleWizardSave(saveBtn.getAttribute('data-wizard-save'), saveBtn);
+      });
+    }
+    var icsBtn = document.querySelector('[data-wizard-ics]');
+    if (icsBtn) {
+      icsBtn.addEventListener('click', function () {
+        handleWizardIcs(icsBtn.getAttribute('data-wizard-ics'));
+      });
+    }
+  }
 
   var ANKER_BLOCKS = [{"id":"A","x":25.4,"y":66.7,"title":"Блок A","de":"ZAB · Hausmeister","items":[["Zentrale Ausländerbehörde (ZAB)","Центральное ведомство по делам иностранцев: документы, разрешение на работу, распределение жилья."],["Hausmeister","Комендант / завхоз. Работает пн–пт с 9:00 до 15:00."],["Стенд с письмами — супер важное место","Стенд стоит у нижнего торца блока A со стороны Ahornstraße, между блоками A и B; на нём список фамилий — кому пришло письмо, проверяй каждый день, чтобы не упустить своё."]]},{"id":"B","x":34.1,"y":72.5,"title":"Блок B","de":"Medizin · Security · Registrierung","items":[["Medizinischer Bereich","Медицинский пункт / врач. Очередь долгая — 3–4 часа, закладывай время."],["Sicherheitsdienst (Security)","Охрана."],["Dolmetscher","Переводчики — средний подъезд, нулевой этаж."],["Registrierung","Регистрация."]]},{"id":"C","x":41.4,"y":62.5,"title":"Блок C","de":"BAMF","items":[["Bundesamt für Migration und Flüchtlinge (BAMF)","Федеральное ведомство по миграции и беженцам: процедура Asyl."]]},{"id":"D","x":33.4,"y":57.8,"title":"Блок D","de":"BAMF · Interview","items":[["BAMF — Interview","Если пришло письмо на интервью — приходить именно сюда, в назначенный день, к правому подъезду. Лучше за 15 минут."]]},{"id":"E","x":17.6,"y":54.6,"title":"Блок E","de":"Sozialamt · Gericht · Beratung","items":[["Amt für soziale Angelegenheiten","Ведомство по социальным вопросам (Sozialamt): выплаты, Bustickets (проездные билеты) и карта."],["Verwaltungsgericht","Административный суд."],["Flüchtlings- und Integrationsberatung / Asylverfahrensberatung","Консультация для беженцев и по процедуре Asyl."],["VHS-Kurs für Asyl","Курс VHS для соискателей убежища — там же, где Verfahrensberatung."],["Jugendtreff","Молодёжный клуб."]]},{"id":"F","x":10.3,"y":60,"title":"Блок F","de":"Schule · VHS","items":[["Schule","Школа."],["VHS-Einführungskurs","Вводный курс в Германию от VHS."]]},{"id":"G","x":24.8,"y":17.1,"title":"Блок G","de":"Materialausgabe · Poststelle","items":[["Materialausgabe","Выдача материалов: бытовые вещи для стирки и личной гигиены. С 9:00 до 10:30 и с 14:00 до 15:00."],["Poststelle (Postausgabe)","Почта: письма получать здесь каждый день пн–пт с 11:00 до 12:00."]]},{"id":"K","x":29.5,"y":25,"title":"Блок K","de":"Kleiderkammer","items":[["Kleiderkammer","Гардероб / выдача одежды. Внимание: карточки на одежду и обувь выдают на Materialausgabe в определённые дни — смотри информацию на стенде. Времени дают мало, а очередь зачастую долгая."]]},{"id":"H","x":39.8,"y":13.3,"title":"Блок H","de":"Kantine","items":[["Kantine","Столовая. Завтрак 7:30–9:00, обед 11:00–13:00, ужин 17:30–19:00."]]},{"id":"2","x":36.5,"y":85,"title":"Блок 2","de":"Sprachcafé · Musik · Kinder","items":[["Sprachcafé","Языковое кафе."],["Musikzentrum","Музыкальный центр."],["Eltern-Kind-Gruppe","Группа для родителей с детьми."],["Spielzimmer","Игровая комната."]]},{"id":"bus","x":63.4,"y":57.5,"title":"Bushaltestelle","de":"Остановка автобуса","items":[["Bushaltestelle","Остановка автобуса — за блоком 7, на Buchenstraße (значок H на карте)."]]},{"id":"wlan","x":25.9,"y":59.3,"title":"WLAN","de":"Wi-Fi","items":[["WLAN","Wi-Fi на игровой площадке у блоков B и E."]]}];
 
@@ -1755,7 +2176,7 @@
       var label = b.id === 'bus' ? 'H' : (b.id === 'wlan' ? 'Wi' : b.id);
       var labelClass = b.id === 'wlan' ? ' pin-label--small' : '';
       return '<button type="button" class="' + mapPinClass(b.id) + '" data-block="' + esc(b.id) + '" style="left:' + b.x + '%;top:' + b.y + '%" aria-label="' + esc(b.title) + '">' +
-        '<svg viewBox="0 0 30 40" aria-hidden="true"><path class="pin-body" d="M15 1C7.2 1 1 7.2 1 15c0 10.7 13.9 23.9 13.9 23.9S29 25.7 29 15C29 7.2 22.8 1 15 1z"/><text class="pin-label' + labelClass + '" x="15" y="19.5">' + esc(label) + '</text></svg>' +
+        '<span class="pin-label' + labelClass + '" aria-hidden="true">' + esc(label) + '</span>' +
       '</button>';
     }).join('');
     var list = ANKER_BLOCKS.map(function (b) {
@@ -2216,23 +2637,43 @@
 
   /* ---------- Роутер ---------- */
 
+  function decodeHashPart(s) {
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+  }
+
   function parseHash() {
     var h = location.hash.replace(/^#\/?/, '');
+    var q = '';
+    var qi = h.indexOf('?');
+    if (qi >= 0) {
+      var qs = h.slice(qi + 1);
+      h = h.slice(0, qi);
+      qs.split('&').forEach(function (part) {
+        var kv = part.split('=');
+        if (kv[0] === 'q') q = decodeHashPart((kv[1] || '').replace(/\+/g, ' '));
+      });
+    }
     var parts = h.split('/').filter(Boolean);
     if (!parts.length) return { name: 'home' };
     if (parts[0] === 's' && parts[1]) return { name: 'situation', id: decodeURIComponent(parts[1]) };
-    if (parts[0] === 'search') return { name: 'search' };
+    if (parts[0] === 'search') return { name: 'search', q: q };
     if (parts[0] === 'n' && parts[1]) return { name: 'norm', index: parseInt(parts[1], 10) };
     if (parts[0] === 'calc') return { name: 'calc' };
     if (parts[0] === 'map') return { name: 'map' };
     if (parts[0] === 'more') return { name: 'more' };
     if (parts[0] === 'favorites') return { name: 'favorites' };
     if (parts[0] === 'about') return { name: 'about' };
+    if (parts[0] === 'wizard') {
+      if (parts[1] === 'letter') return { name: 'wizard', step: 'letter' };
+      if (parts[1] === 'refusal') return { name: 'wizard', step: 'refusal', date: parts[2] ? decodeHashPart(parts[2]) : '' };
+      if (parts[1] === 'r' && parts[2]) return { name: 'wizard', result: decodeHashPart(parts[2]), date: '' };
+      return { name: 'wizard', step: 'start' };
+    }
     return { name: 'home' };
   }
 
   function navSectionFor(route) {
-    if (route.name === 'home' || route.name === 'situation') return 'home';
+    if (route.name === 'home' || route.name === 'situation' || route.name === 'wizard') return 'home';
     if (route.name === 'search' || route.name === 'norm') return 'search';
     if (route.name === 'map') return 'map';
     if (route.name === 'calc') return 'calc';
@@ -2264,6 +2705,8 @@
   }
 
   var currentRoute = null;
+  var previousRoute = null;
+  var lastRenderedHash = null;
 
   function setBack(visible) {
     backLink.classList.toggle('is-hidden', !visible);
@@ -2274,6 +2717,10 @@
 
   function render() {
     var route = parseHash();
+    if (location.hash !== lastRenderedHash) {
+      previousRoute = currentRoute;
+      lastRenderedHash = location.hash;
+    }
     currentRoute = route;
     backLink.href = '#/';
 
@@ -2285,7 +2732,14 @@
       setBack(true);
       document.title = s.title + ' — Путеводитель по Asyl';
       afterSituationRender();
+    } else if (route.name === 'wizard') {
+      app.innerHTML = renderWizard(route);
+      topTitle.textContent = route.result ? 'Результат мастера' : 'Что случилось?';
+      setBack(true);
+      document.title = (route.result ? 'Результат мастера' : 'Что случилось?') + ' — Путеводитель по Asyl';
+      initWizard();
     } else if (route.name === 'search') {
+      if (route.q) lastSearchQuery = route.q;
       app.innerHTML = renderSearch();
       topTitle.textContent = 'Поиск по законам';
       setBack(true);
