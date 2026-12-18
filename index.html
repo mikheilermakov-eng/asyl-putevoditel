@@ -5,10 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Путеводитель по Asyl</title>
   <meta name="description" content="Простой путеводитель по законам Германии для людей, которые проходят процедуру Asyl. Работает офлайн, без регистрации.">
-  <meta name="theme-color" content="#073cb3" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#061f57" media="(prefers-color-scheme: dark)">
+  <meta id="theme-color" name="theme-color" content="#0b4fc4">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
+  <script>
+    /* Применяем сохранённые тему и размер текста до первой отрисовки, без мигания. */
+    (function () {
+      var s = {};
+      try {
+        var raw = localStorage.getItem('asyl-settings-v1');
+        if (raw) s = JSON.parse(raw);
+      } catch (e) { s = {}; }
+      if (!s || typeof s !== 'object') s = {};
+      var mode = (s.theme === 'light' || s.theme === 'dark') ? s.theme : 'auto';
+      var dark = mode === 'dark' || (mode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      var html = document.documentElement;
+      html.setAttribute('data-theme', dark ? 'dark' : 'light');
+      html.setAttribute('data-theme-mode', mode);
+      html.setAttribute('data-text-size', s.textSize === 'large' ? 'large' : 'normal');
+      var m = document.getElementById('theme-color');
+      if (m) m.setAttribute('content', dark ? '#051a45' : '#0b4fc4');
+    })();
+  </script>
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest">

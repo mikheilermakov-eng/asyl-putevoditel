@@ -2,13 +2,17 @@
 (function () {
   'use strict';
 
-  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '0.8.1' };
+  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '0.9.0' };
   var situationsById = {};
   DATA.situations.forEach(function (s) { situationsById[s.id] = s; });
 
   var STORE_KEY = 'putevoditel.calc.v1';
   var FAVORITES_KEY = 'asyl-favorites-v1';
   var DEADLINES_KEY = 'asyl-deadlines-v1';
+  var SETTINGS_KEY = 'asyl-settings-v1';
+  var THEME_COLORS = { light: '#0b4fc4', dark: '#051a45' };
+  var settings = { theme: 'auto', textSize: 'normal' };
+  var themeMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   var app = document.getElementById('app');
   var backLink = document.getElementById('back-link');
@@ -66,6 +70,95 @@
     if (n10 === 1 && n100 !== 11) return n + ' день';
     if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return n + ' дня';
     return n + ' дней';
+  }
+
+  /* ---------- Настройки: тема и размер текста (только localStorage) ---------- */
+
+  function loadSettings() {
+    var st = { theme: 'auto', textSize: 'normal' };
+    try {
+      var raw = localStorage.getItem(SETTINGS_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.theme === 'light' || parsed.theme === 'dark' || parsed.theme === 'auto') st.theme = parsed.theme;
+        if (parsed.textSize === 'large' || parsed.textSize === 'normal') st.textSize = parsed.textSize;
+      }
+    } catch (e) { /* приватный режим и т.п. */ }
+    return st;
+  }
+
+  function saveSettings(st) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ }
+  }
+
+  function resolveTheme(mode) {
+    if (mode === 'light' || mode === 'dark') return mode;
+    return (themeMedia && themeMedia.matches) ? 'dark' : 'light';
+  }
+
+  function applySettings() {
+    var resolved = resolveTheme(settings.theme);
+    var html = document.documentElement;
+    html.setAttribute('data-theme', resolved);
+    html.setAttribute('data-theme-mode', settings.theme);
+    html.setAttribute('data-text-size', settings.textSize === 'large' ? 'large' : 'normal');
+    var meta = document.getElementById('theme-color');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? THEME_COLORS.dark : THEME_COLORS.light);
+  }
+
+  function syncSettingsUi() {
+    var themeBtns = document.querySelectorAll('[data-setting-theme]');
+    themeBtns.forEach(function (btn) {
+      btn.setAttribute('aria-checked', btn.getAttribute('data-setting-theme') === settings.theme ? 'true' : 'false');
+    });
+    var sizeBtns = document.querySelectorAll('[data-setting-size]');
+    sizeBtns.forEach(function (btn) {
+      btn.setAttribute('aria-checked', btn.getAttribute('data-setting-size') === settings.textSize ? 'true' : 'false');
+    });
+  }
+
+  function updateSetting(key, value) {
+    if (key === 'theme' && (value === 'auto' || value === 'light' || value === 'dark')) settings.theme = value;
+    if (key === 'textSize' && (value === 'normal' || value === 'large')) settings.textSize = value;
+    saveSettings(settings);
+    applySettings();
+    syncSettingsUi();
+    var st = document.getElementById('settings-status');
+    if (st) st.textContent = 'Настройки сохранены';
+  }
+
+  function onSystemThemeChange() {
+    if (settings.theme === 'auto') applySettings();
+  }
+
+  function initSettings() {
+    settings = loadSettings();
+    applySettings();
+    if (themeMedia) {
+      if (themeMedia.addEventListener) themeMedia.addEventListener('change', onSystemThemeChange);
+      else if (themeMedia.addListener) themeMedia.addListener(onSystemThemeChange);
+    }
+    window.addEventListener('pageshow', function () {
+      settings = loadSettings();
+      applySettings();
+      syncSettingsUi();
+    });
+  }
+
+  /* Заголовок шапки всегда помещается целиком: CSS переносит по словам, а JS при необходимости
+     чуть уменьшает шрифт (в пределах 10–16px), чтобы текст не обрезался. */
+  function fitTopTitle() {
+    if (!topTitle) return;
+    var w = window.innerWidth || document.documentElement.clientWidth || 375;
+    var size = Math.max(12.5, Math.min(16, w * 0.036));
+    topTitle.style.fontSize = size + 'px';
+    var guard = 0;
+    while (size > 10 && guard < 30 &&
+      (topTitle.scrollHeight > topTitle.clientHeight || topTitle.scrollWidth > topTitle.clientWidth)) {
+      size -= 0.5;
+      topTitle.style.fontSize = size + 'px';
+      guard++;
+    }
   }
 
   /* ---------- Поиск по законам: база, нормализация, словарь ---------- */
@@ -1219,7 +1312,7 @@
     var lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Putevoditel po Asyl//Sroki 0.8.1//RU',
+      'PRODID:-//Putevoditel po Asyl//Sroki 0.9.0//RU',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH'
     ];
@@ -1997,7 +2090,7 @@
     }
   }
 
-  var ANKER_BLOCKS = [{"id":"A","x":25.4,"y":66.7,"title":"Блок A","de":"ZAB · Hausmeister","items":[["Zentrale Ausländerbehörde (ZAB)","Центральное ведомство по делам иностранцев: документы, разрешение на работу, распределение жилья."],["Hausmeister","Комендант / завхоз. Работает пн–пт с 9:00 до 15:00."],["Стенд с письмами — супер важное место","Стенд стоит у нижнего торца блока A со стороны Ahornstraße, между блоками A и B; на нём список фамилий — кому пришло письмо, проверяй каждый день, чтобы не упустить своё."]]},{"id":"B","x":34.1,"y":72.5,"title":"Блок B","de":"Medizin · Security · Registrierung","items":[["Medizinischer Bereich","Медицинский пункт / врач. Очередь долгая — 3–4 часа, закладывай время."],["Sicherheitsdienst (Security)","Охрана."],["Dolmetscher","Переводчики — средний подъезд, нулевой этаж."],["Registrierung","Регистрация."]]},{"id":"C","x":41.4,"y":62.5,"title":"Блок C","de":"BAMF","items":[["Bundesamt für Migration und Flüchtlinge (BAMF)","Федеральное ведомство по миграции и беженцам: процедура Asyl."]]},{"id":"D","x":33.4,"y":57.8,"title":"Блок D","de":"BAMF · Interview","items":[["BAMF — Interview","Если пришло письмо на интервью — приходить именно сюда, в назначенный день, к правому подъезду. Лучше за 15 минут."]]},{"id":"E","x":17.6,"y":54.6,"title":"Блок E","de":"Sozialamt · Gericht · Beratung","items":[["Amt für soziale Angelegenheiten","Ведомство по социальным вопросам (Sozialamt): выплаты, Bustickets (проездные билеты) и карта."],["Verwaltungsgericht","Административный суд."],["Flüchtlings- und Integrationsberatung / Asylverfahrensberatung","Консультация для беженцев и по процедуре Asyl."],["VHS-Kurs für Asyl","Курс VHS для соискателей убежища — там же, где Verfahrensberatung."],["Jugendtreff","Молодёжный клуб."]]},{"id":"F","x":10.3,"y":60,"title":"Блок F","de":"Schule · VHS","items":[["Schule","Школа."],["VHS-Einführungskurs","Вводный курс в Германию от VHS."]]},{"id":"G","x":24.8,"y":17.1,"title":"Блок G","de":"Materialausgabe · Poststelle","items":[["Materialausgabe","Выдача материалов: бытовые вещи для стирки и личной гигиены. С 9:00 до 10:30 и с 14:00 до 15:00."],["Poststelle (Postausgabe)","Почта: письма получать здесь каждый день пн–пт с 11:00 до 12:00."]]},{"id":"K","x":29.5,"y":25,"title":"Блок K","de":"Kleiderkammer","items":[["Kleiderkammer","Гардероб / выдача одежды. Внимание: карточки на одежду и обувь выдают на Materialausgabe в определённые дни — смотри информацию на стенде. Времени дают мало, а очередь зачастую долгая."]]},{"id":"H","x":39.8,"y":13.3,"title":"Блок H","de":"Kantine","items":[["Kantine","Столовая. Завтрак 7:30–9:00, обед 11:00–13:00, ужин 17:30–19:00."]]},{"id":"2","x":36.5,"y":85,"title":"Блок 2","de":"Sprachcafé · Musik · Kinder","items":[["Sprachcafé","Языковое кафе."],["Musikzentrum","Музыкальный центр."],["Eltern-Kind-Gruppe","Группа для родителей с детьми."],["Spielzimmer","Игровая комната."]]},{"id":"bus","x":63.4,"y":57.5,"title":"Bushaltestelle","de":"Остановка автобуса","items":[["Bushaltestelle","Остановка автобуса — за блоком 7, на Buchenstraße (значок H на карте)."]]},{"id":"wlan","x":25.9,"y":59.3,"title":"WLAN","de":"Wi-Fi","items":[["WLAN","Wi-Fi на игровой площадке у блоков B и E."]]}];
+  var ANKER_BLOCKS = [{"id":"A","x":25.4,"y":66.7,"title":"Блок A","de":"ZAB · Hausmeister","items":[["Zentrale Ausländerbehörde (ZAB)","Центральное ведомство по делам иностранцев: документы, разрешение на работу, распределение жилья."],["Hausmeister","Комендант / завхоз. Работает пн–пт с 9:00 до 15:00."],["Стенд с письмами — супер важное место","Стенд стоит у нижнего торца блока A со стороны Ahornstraße, между блоками A и B; на нём список фамилий — кому пришло письмо, проверяй каждый день, чтобы не упустить своё."]]},{"id":"B","x":34.1,"y":72.5,"title":"Блок B","de":"Medizin · Security · Registrierung","items":[["Medizinischer Bereich","Медицинский пункт / врач. Очередь долгая — 3–4 часа, закладывай время."],["Sicherheitsdienst (Security)","Охрана."],["Dolmetscher","Переводчики — средний подъезд, нулевой этаж."],["Registrierung","Регистрация."]]},{"id":"C","x":41.4,"y":62.5,"title":"Блок C","de":"BAMF","items":[["Bundesamt für Migration und Flüchtlinge (BAMF)","Федеральное ведомство по миграции и беженцам: процедура Asyl."]]},{"id":"D","x":33.4,"y":57.8,"title":"Блок D","de":"BAMF · Interview","items":[["BAMF — Interview","Если пришло письмо на интервью — приходить именно сюда, в назначенный день, к правому подъезду. Лучше за 15 минут."]]},{"id":"E","x":17.6,"y":54.6,"title":"Блок E","de":"Sozialamt · Gericht · Beratung","items":[["Amt für soziale Angelegenheiten","Ведомство по социальным вопросам (Sozialamt): выплаты, Bustickets (проездные билеты) и карта."],["Verwaltungsgericht","Административный суд."],["Flüchtlings- und Integrationsberatung / Asylverfahrensberatung","Консультация для беженцев и по процедуре Asyl."],["VHS-Kurs für Asyl","Курс VHS для соискателей убежища — там же, где Verfahrensberatung."],["Jugendtreff","Молодёжный клуб."]]},{"id":"F","x":10.3,"y":60,"title":"Блок F","de":"Schule · VHS","items":[["Schule","Школа."],["VHS-Einführungskurs","Вводный курс в Германию от VHS."]]},{"id":"G","x":24.8,"y":17.1,"title":"Блок G","de":"Materialausgabe · Poststelle","items":[["Materialausgabe","Выдача материалов: бытовые вещи для стирки и личной гигиены. С 9:00 до 10:30 и с 14:00 до 15:00."],["Poststelle (Postausgabe)","Почта: письма получать здесь каждый день пн–пт с 11:00 до 12:00."]]},{"id":"K","x":29.5,"y":25,"title":"Блок K","de":"Kleiderkammer","items":[["Kleiderkammer","Гардероб / выдача одежды. Внимание: карточки на одежду и обувь выдают на Materialausgabe в определённые дни — смотри информацию на стенде. Времени дают мало, а очередь зачастую долгая."]]},{"id":"H","x":39.8,"y":13.3,"title":"Блок H","de":"Kantine","items":[["Kantine","Столовая. Завтрак 7:30–9:00, обед 11:00–13:00, ужин 17:30–19:00."]]},{"id":"2","x":36.5,"y":85,"title":"Блок 2","de":"Sprachcafé · Musik · Kinder","items":[["Sprachcafé","Языковое кафе."],["Musikzentrum","Музыкальный центр."],["Eltern-Kind-Gruppe","Группа для родителей с детьми."],["Spielzimmer","Игровая комната."]]},{"id":"bus","x":63.4,"y":57.5,"title":"Bushaltestelle","de":"Остановка автобуса","items":[["Bushaltestelle","Остановка автобуса — за блоком 7, на Buchenstraße (значок H на карте)."],["Автобус 923 в город","Понедельник–пятница, примерно с 9:00. Отправление в :28 и :58 каждого часа, последний — в 17:28. Расписание примерное, проверяйте на остановке."]]},{"id":"wlan","x":25.9,"y":59.3,"title":"WLAN","de":"Wi-Fi","items":[["WLAN","Wi-Fi на игровой площадке у блоков B и E."]]}];
 
   var ANKER_MAP_SVG = [
     '<svg xmlns="http://www.w3.org/2000/svg" class="anker-map-svg" viewBox="0 0 1160 1200" role="img" aria-label="План ANKER-Zentrum Bamberg">',
@@ -2171,6 +2264,8 @@
     return 'map-pin map-pin--admin';
   }
 
+  var mapCleanup = null;
+
   function renderMap() {
     var pins = ANKER_BLOCKS.map(function (b) {
       var label = b.id === 'bus' ? 'H' : (b.id === 'wlan' ? 'Wi' : b.id);
@@ -2185,7 +2280,16 @@
     return '<section class="view">' +
       '<h1 class="view-title">Карта ANKER-Zentrum Bamberg</h1>' +
       '<p class="lead">Buchenstraße 5. Нажмите на блок на карте или в списке ниже.</p>' +
-      '<div class="anker-map">' + ANKER_MAP_SVG + pins + '</div>' +
+      '<p class="hint map-hint">Карту можно увеличить щипком двумя пальцами или кнопками «+» и «−», а двигать — одним пальцем. Кнопка «↺» возвращает полный вид.</p>' +
+      '<div class="anker-map" id="anker-map">' +
+        '<div class="anker-map-viewport">' + ANKER_MAP_SVG + pins + '</div>' +
+        '<div class="anker-map-controls" role="group" aria-label="Масштаб карты">' +
+          '<button type="button" class="map-zoom-btn" data-map-zoom="in" aria-label="Увеличить карту">+</button>' +
+          '<button type="button" class="map-zoom-btn" data-map-zoom="out" aria-label="Уменьшить карту">−</button>' +
+          '<button type="button" class="map-zoom-btn map-zoom-btn--reset" data-map-zoom="reset" aria-label="Сбросить масштаб к полному виду карты">↺</button>' +
+        '</div>' +
+        '<span class="sr-only" id="map-zoom-status" role="status" aria-live="polite"></span>' +
+      '</div>' +
       '<div class="map-chips">' + list + '</div>' +
       '<div id="map-card"></div>' +
       '<div class="note note--warn"><strong>Важно:</strong> куда бы вы ни шли, обязательно берите с собой Ausweis (белый). На официальные места вроде BAMF и Sozialamt берите ещё и паспорт (зелёный).</div>' +
@@ -2215,6 +2319,218 @@
     });
     var first = ANKER_BLOCKS.filter(function (x) { return x.id === 'E'; })[0];
     if (first) show(first);
+
+    var mapEl = document.getElementById('anker-map');
+    var viewport = mapEl ? mapEl.querySelector('.anker-map-viewport') : null;
+    var svg = mapEl ? mapEl.querySelector('.anker-map-svg') : null;
+    if (!viewport || !svg) return;
+
+    var pinEls = Array.prototype.slice.call(mapEl.querySelectorAll('.map-pin'));
+    var zoomInBtn = mapEl.querySelector('[data-map-zoom="in"]');
+    var zoomOutBtn = mapEl.querySelector('[data-map-zoom="out"]');
+    var resetBtn = mapEl.querySelector('[data-map-zoom="reset"]');
+    var zoomStatus = document.getElementById('map-zoom-status');
+    var blocksById = {};
+    ANKER_BLOCKS.forEach(function (b) { blocksById[b.id] = b; });
+
+    var VIEW_W = 1160, VIEW_H = 1200;
+    var MIN_SCALE = 1, MAX_SCALE = 4;
+    var scale = 1, ox = 0, oy = 0;
+    var activePointers = {};
+    var mode = null, pan = null, pinch = null, moved = false, bound = false;
+    var suppressClick = false, suppressTimer = null;
+
+    function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+    function setStatus() {
+      if (zoomStatus) zoomStatus.textContent = 'Масштаб ' + Math.round(scale * 100) + '%';
+    }
+
+    /* Меняем только viewBox (видимую область), геометрия SVG не меняется. */
+    function apply() {
+      scale = clamp(scale, MIN_SCALE, MAX_SCALE);
+      var maxOff = 1 - 1 / scale;
+      ox = clamp(ox, 0, maxOff);
+      oy = clamp(oy, 0, maxOff);
+      svg.setAttribute('viewBox',
+        (ox * VIEW_W).toFixed(2) + ' ' + (oy * VIEW_H).toFixed(2) + ' ' +
+        (VIEW_W / scale).toFixed(2) + ' ' + (VIEW_H / scale).toFixed(2));
+      pinEls.forEach(function (pin) {
+        var b = blocksById[pin.getAttribute('data-block')];
+        if (!b) return;
+        pin.style.left = (((b.x / 100) - ox) * scale * 100).toFixed(3) + '%';
+        pin.style.top = (((b.y / 100) - oy) * scale * 100).toFixed(3) + '%';
+      });
+      mapEl.setAttribute('data-zoom', scale.toFixed(2));
+      if (zoomInBtn) zoomInBtn.disabled = scale >= MAX_SCALE - 0.001;
+      if (zoomOutBtn) zoomOutBtn.disabled = scale <= MIN_SCALE + 0.001;
+      if (resetBtn) resetBtn.disabled = scale <= MIN_SCALE + 0.001 && ox <= 0.0001 && oy <= 0.0001;
+    }
+
+    function zoomTo(newScale) {
+      newScale = clamp(newScale, MIN_SCALE, MAX_SCALE);
+      var ax = 0.5, ay = 0.5;
+      var wx = ox + ax / scale;
+      var wy = oy + ay / scale;
+      scale = newScale;
+      ox = wx - ax / scale;
+      oy = wy - ay / scale;
+      apply();
+      setStatus();
+    }
+
+    function startPan(id) {
+      var p = activePointers[id];
+      if (!p) return;
+      var r = viewport.getBoundingClientRect();
+      pan = {
+        id: id, startCx: p.cx, startCy: p.cy,
+        startOx: ox, startOy: oy, startScale: scale,
+        width: r.width || 1, height: r.height || 1
+      };
+      mode = 'pan';
+    }
+
+    function startPinch() {
+      var ids = Object.keys(activePointers);
+      if (ids.length < 2) return;
+      var a = activePointers[ids[0]], b = activePointers[ids[1]];
+      var r = viewport.getBoundingClientRect();
+      var dx = a.cx - b.cx, dy = a.cy - b.cy;
+      var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      var midX = (((a.cx + b.cx) / 2) - r.left) / (r.width || 1);
+      var midY = (((a.cy + b.cy) / 2) - r.top) / (r.height || 1);
+      pinch = {
+        dist: dist,
+        startScale: scale,
+        worldX: ox + midX / scale,
+        worldY: oy + midY / scale,
+        width: r.width || 1,
+        height: r.height || 1
+      };
+      mode = 'pinch';
+    }
+
+    function onMove(e) {
+      if (!activePointers[e.pointerId]) return;
+      activePointers[e.pointerId].cx = e.clientX;
+      activePointers[e.pointerId].cy = e.clientY;
+      var ids = Object.keys(activePointers);
+      if (mode === 'pinch' && pinch && ids.length >= 2) {
+        var a = activePointers[ids[0]], b = activePointers[ids[1]];
+        var dx = a.cx - b.cx, dy = a.cy - b.cy;
+        var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        var midX = (((a.cx + b.cx) / 2) - viewport.getBoundingClientRect().left) / pinch.width;
+        var midY = (((a.cy + b.cy) / 2) - viewport.getBoundingClientRect().top) / pinch.height;
+        if (Math.abs(dist - pinch.dist) > 6) moved = true;
+        var newScale = clamp(pinch.startScale * (dist / pinch.dist), MIN_SCALE, MAX_SCALE);
+        scale = newScale;
+        ox = pinch.worldX - midX / newScale;
+        oy = pinch.worldY - midY / newScale;
+        apply();
+        if (e.cancelable) e.preventDefault();
+      } else if (mode === 'pan' && pan && activePointers[pan.id]) {
+        var p = activePointers[pan.id];
+        var dxp = p.cx - pan.startCx, dyp = p.cy - pan.startCy;
+        if (!moved && (Math.abs(dxp) > 8 || Math.abs(dyp) > 8)) moved = true;
+        if (moved) {
+          ox = pan.startOx - dxp / (pan.width * pan.startScale);
+          oy = pan.startOy - dyp / (pan.height * pan.startScale);
+          apply();
+          if (e.cancelable) e.preventDefault();
+        }
+      }
+    }
+
+    function onUp(e) {
+      if (!activePointers[e.pointerId]) return;
+      delete activePointers[e.pointerId];
+      var ids = Object.keys(activePointers);
+      if (!ids.length) {
+        if (moved) {
+          suppressClick = true;
+          if (suppressTimer) window.clearTimeout(suppressTimer);
+          suppressTimer = window.setTimeout(function () { suppressClick = false; suppressTimer = null; }, 400);
+        }
+        moved = false;
+        mode = null;
+        pan = null;
+        pinch = null;
+        setStatus();
+        unbindWindow();
+      } else if (ids.length === 1) {
+        startPan(ids[0]);
+      } else {
+        startPinch();
+      }
+    }
+
+    function bindWindow() {
+      if (bound) return;
+      bound = true;
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+
+    function unbindWindow() {
+      if (!bound) return;
+      bound = false;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    }
+
+    function onDown(e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (suppressTimer) { window.clearTimeout(suppressTimer); suppressTimer = null; }
+      suppressClick = false;
+      activePointers[e.pointerId] = { cx: e.clientX, cy: e.clientY };
+      bindWindow();
+      var ids = Object.keys(activePointers);
+      if (ids.length === 1) {
+        moved = false;
+        startPan(ids[0]);
+      } else if (ids.length === 2) {
+        startPinch();
+      }
+    }
+
+    function onClickCapture(e) {
+      if (!suppressClick) return;
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClick = false;
+      if (suppressTimer) { window.clearTimeout(suppressTimer); suppressTimer = null; }
+    }
+
+    function preventGesture(e) { e.preventDefault(); }
+    function preventTouchMove(e) { if (e.cancelable) e.preventDefault(); }
+
+    viewport.addEventListener('pointerdown', onDown);
+    viewport.addEventListener('click', onClickCapture, true);
+    viewport.addEventListener('gesturestart', preventGesture);
+    viewport.addEventListener('touchmove', preventTouchMove, { passive: false });
+
+    if (zoomInBtn) zoomInBtn.addEventListener('click', function () { zoomTo(scale * 1.5); });
+    if (zoomOutBtn) zoomOutBtn.addEventListener('click', function () { zoomTo(scale / 1.5); });
+    if (resetBtn) resetBtn.addEventListener('click', function () {
+      scale = 1; ox = 0; oy = 0;
+      apply();
+      setStatus();
+    });
+
+    mapCleanup = function () {
+      unbindWindow();
+      if (suppressTimer) { window.clearTimeout(suppressTimer); suppressTimer = null; }
+      viewport.removeEventListener('pointerdown', onDown);
+      viewport.removeEventListener('click', onClickCapture, true);
+      viewport.removeEventListener('gesturestart', preventGesture);
+      viewport.removeEventListener('touchmove', preventTouchMove);
+    };
+
+    apply();
+    setStatus();
   }
 
   function renderCalc() {
@@ -2474,7 +2790,7 @@
   }
 
   function renderAbout() {
-    var v = DATA.version || '0.1.0';
+    var v = DATA.version || '0.9.0';
     function li(items) {
       return '<ul class="plain-list">' + items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul>';
     }
@@ -2523,10 +2839,133 @@
     '</section>';
   }
 
+  /* ---------- 0.9.0: Настройки ---------- */
+
+  function renderSettings() {
+    function seg(attr, value, label) {
+      var on = (attr === 'data-setting-theme' ? settings.theme : settings.textSize) === value;
+      return '<button type="button" class="seg-btn" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" ' + attr + '="' + value + '">' + esc(label) + '</button>';
+    }
+    return '<section class="view">' +
+      '<h1 class="view-title">Настройки</h1>' +
+      '<p class="lead">Тема и размер текста применяются сразу на всех экранах и сохраняются только на этом устройстве.</p>' +
+      '<div class="settings-group" role="radiogroup" aria-labelledby="settings-theme-title">' +
+        '<h2 class="settings-title" id="settings-theme-title">Тема</h2>' +
+        '<div class="seg-group">' +
+          seg('data-setting-theme', 'auto', 'Как в системе') +
+          seg('data-setting-theme', 'light', 'Светлая') +
+          seg('data-setting-theme', 'dark', 'Тёмная') +
+        '</div>' +
+        '<p class="hint">«Как в системе» следует настройке телефона. Светлую или тёмную тему можно выбрать вручную.</p>' +
+      '</div>' +
+      '<div class="settings-group" role="radiogroup" aria-labelledby="settings-size-title">' +
+        '<h2 class="settings-title" id="settings-size-title">Размер текста</h2>' +
+        '<div class="seg-group">' +
+          seg('data-setting-size', 'normal', 'Обычный') +
+          seg('data-setting-size', 'large', 'Крупный') +
+        '</div>' +
+        '<p class="hint">Крупный шрифт увеличивает текст на всех экранах, включая мастер, карту и этот экран.</p>' +
+      '</div>' +
+      '<p id="settings-status" class="settings-status" role="status" aria-live="polite"></p>' +
+    '</section>';
+  }
+
+  function initSettingsScreen() {
+    document.querySelectorAll('[data-setting-theme]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        updateSetting('theme', btn.getAttribute('data-setting-theme'));
+      });
+    });
+    document.querySelectorAll('[data-setting-size]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        updateSetting('textSize', btn.getAttribute('data-setting-size'));
+      });
+    });
+    syncSettingsUi();
+  }
+
+  /* ---------- 0.9.0: Контакты и адреса ANKER ---------- */
+
+  function findAnkerItem(blockId, prefix) {
+    for (var i = 0; i < ANKER_BLOCKS.length; i++) {
+      var b = ANKER_BLOCKS[i];
+      if (b.id !== blockId) continue;
+      for (var j = 0; j < b.items.length; j++) {
+        var it = b.items[j];
+        if (it[0] === prefix || it[0].indexOf(prefix) === 0) return { block: b, item: it };
+      }
+    }
+    return null;
+  }
+
+  function contactItemHtml(item) {
+    return '<div class="contact-item"><strong>' + esc(item[0]) + '</strong><span>' + esc(item[1]) + '</span></div>';
+  }
+
+  function renderContacts() {
+    var exactSpecs = [
+      { block: 'A', title: 'Hausmeister' },
+      { block: 'A', title: 'Стенд с письмами' },
+      { block: 'G', title: 'Poststelle' },
+      { block: 'G', title: 'Materialausgabe' },
+      { block: 'H', title: 'Kantine' }
+    ];
+    var exactCards = exactSpecs.map(function (spec) {
+      var found = findAnkerItem(spec.block, spec.title);
+      if (!found) return '';
+      return '<li class="contact-card contact-card--exact">' +
+        '<div class="contact-card-head">' +
+          '<h3 class="contact-card-title">' + esc(found.item[0]) + '</h3>' +
+          '<span class="contact-block-tag">' + esc(found.block.title) + '</span>' +
+        '</div>' +
+        '<span class="contact-card-text">' + esc(found.item[1]) + '</span>' +
+      '</li>';
+    }).join('');
+
+    var blockCards = ANKER_BLOCKS.filter(function (b) {
+      return b.id !== 'bus' && b.id !== 'wlan';
+    }).map(function (b) {
+      return '<div class="contact-block-card">' +
+        '<h3>' + esc(b.title) + '</h3>' +
+        '<p class="contact-block-de">' + esc(b.de) + '</p>' +
+        b.items.map(contactItemHtml).join('') +
+      '</div>';
+    }).join('');
+
+    var bus = null;
+    for (var i = 0; i < ANKER_BLOCKS.length; i++) {
+      if (ANKER_BLOCKS[i].id === 'bus') { bus = ANKER_BLOCKS[i]; break; }
+    }
+    var busHtml = bus ? '<div class="contact-block-card"><h3>' + esc(bus.title) + '</h3><p class="contact-block-de">' + esc(bus.de) + '</p>' + bus.items.map(contactItemHtml).join('') + '</div>' : '';
+
+    return '<section class="view">' +
+      '<h1 class="view-title">Контакты и адреса</h1>' +
+      '<p class="lead">ANKER-Zentrum Bamberg, Buchenstraße 5. Только ведомства и службы центра — без личных контактов людей.</p>' +
+
+      '<div class="contact-general">' +
+        '<strong>График примерный, проверяйте самостоятельно.</strong>' +
+        'Обычно ведомства и службы работают пн–пт с 9:00 до 12:00 и с 13:00 до 16:00. Точные часы блоков ANKER ниже взяты из карточек блоков на карте.' +
+      '</div>' +
+
+      '<h2 class="contact-section-title">Точные часы в ANKER</h2>' +
+      '<p class="hint">Эти часы взяты из карточек блоков на карте. Общий примерный график к ним не применяется.</p>' +
+      '<ul class="contact-list">' + exactCards + '</ul>' +
+      '<p class="contact-disclaimer">Точные часы могут меняться — сверяйтесь со стендами на месте. Если сомневаетесь, уточняйте в блоке или в Beratung.</p>' +
+      '<div class="contact-map-link"><a class="btn btn--ghost" href="#/map">Открыть карту ANKER</a></div>' +
+
+      '<h2 class="contact-section-title">Службы ANKER по блокам</h2>' +
+      '<div class="contact-list">' + blockCards + '</div>' +
+
+      '<h2 class="contact-section-title">Остановка и транспорт</h2>' +
+      '<div class="contact-list">' + busHtml + '</div>' +
+      '<p class="hint">Личные контакты сотрудников здесь не публикуются.</p>' +
+    '</section>';
+  }
+
   /* ---------- Ещё: поделиться и QR ---------- */
 
   function renderMore() {
-    var v = DATA.version || '0.1.0';
+    var v = DATA.version || '0.9.0';
     var favCount = loadFavorites().length;
     return '<section class="view more-view">' +
       '<h1 class="view-title">Ещё</h1>' +
@@ -2543,6 +2982,20 @@
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="8.7"/><path d="M12 11v5.3"/><circle cx="12" cy="7.7" r="0.9" fill="currentColor" stroke="none"/></svg>' +
           '</span>' +
           '<span class="more-card-title">О приложении и приватности</span>' +
+          '<span class="more-chev" aria-hidden="true">›</span>' +
+        '</a>' +
+        '<a class="more-card" href="#/contacts">' +
+          '<span class="more-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 20h16M6 20V8.6L12 4l6 4.6V20"/><path d="M9.6 20v-5h4.8v5"/></svg>' +
+          '</span>' +
+          '<span class="more-card-title">Контакты и адреса</span>' +
+          '<span class="more-chev" aria-hidden="true">›</span>' +
+        '</a>' +
+        '<a class="more-card" href="#/settings">' +
+          '<span class="more-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 7h9.5M18.5 7H20M4 17h1.5M10.5 17H20"/><circle cx="16" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/></svg>' +
+          '</span>' +
+          '<span class="more-card-title">Настройки: тема и размер текста</span>' +
           '<span class="more-chev" aria-hidden="true">›</span>' +
         '</a>' +
         '<button type="button" class="more-card" id="share-app">' +
@@ -2663,6 +3116,8 @@
     if (parts[0] === 'more') return { name: 'more' };
     if (parts[0] === 'favorites') return { name: 'favorites' };
     if (parts[0] === 'about') return { name: 'about' };
+    if (parts[0] === 'contacts') return { name: 'contacts' };
+    if (parts[0] === 'settings') return { name: 'settings' };
     if (parts[0] === 'wizard') {
       if (parts[1] === 'letter') return { name: 'wizard', step: 'letter' };
       if (parts[1] === 'refusal') return { name: 'wizard', step: 'refusal', date: parts[2] ? decodeHashPart(parts[2]) : '' };
@@ -2677,7 +3132,7 @@
     if (route.name === 'search' || route.name === 'norm') return 'search';
     if (route.name === 'map') return 'map';
     if (route.name === 'calc') return 'calc';
-    if (route.name === 'more' || route.name === 'favorites' || route.name === 'about') return 'more';
+    if (route.name === 'more' || route.name === 'favorites' || route.name === 'about' || route.name === 'contacts' || route.name === 'settings') return 'more';
     return 'home';
   }
 
@@ -2692,7 +3147,7 @@
     var r = item.getBoundingClientRect();
     var x = r.left - navRect.left - bottomNav.clientLeft + (r.width - navBubble.offsetWidth) / 2;
     navBubble.style.transform = 'translate3d(' + Math.round(x) + 'px, 0, 0)';
-    navBubble.style.opacity = active === 'map' ? '0' : '1';
+    navBubble.style.opacity = '1';
   }
 
   function updateBottomNav(route) {
@@ -2717,6 +3172,10 @@
 
   function render() {
     var route = parseHash();
+    if (mapCleanup) {
+      try { mapCleanup(); } catch (e) { /* ignore */ }
+      mapCleanup = null;
+    }
     if (location.hash !== lastRenderedHash) {
       previousRoute = currentRoute;
       lastRenderedHash = location.hash;
@@ -2786,6 +3245,19 @@
       setBack(true);
       document.title = 'О приложении — Путеводитель по Asyl';
       initAbout();
+    } else if (route.name === 'contacts') {
+      app.innerHTML = renderContacts();
+      topTitle.textContent = 'Контакты и адреса';
+      setBack(true);
+      backLink.href = '#/more';
+      document.title = 'Контакты и адреса — Путеводитель по Asyl';
+    } else if (route.name === 'settings') {
+      app.innerHTML = renderSettings();
+      topTitle.textContent = 'Настройки';
+      setBack(true);
+      backLink.href = '#/more';
+      document.title = 'Настройки — Путеводитель по Asyl';
+      initSettingsScreen();
     } else {
       app.innerHTML = renderHome();
       topTitle.textContent = 'Путеводитель';
@@ -2793,6 +3265,7 @@
       document.title = 'Путеводитель по Asyl';
     }
 
+    fitTopTitle();
     updateBottomNav(route);
     window.scrollTo(0, 0);
   }
@@ -2939,7 +3412,9 @@
 
   /* ---------- Старт ---------- */
 
+  initSettings();
   window.addEventListener('hashchange', render);
+  window.addEventListener('resize', fitTopTitle);
   render();
 
   if (bottomNav) {

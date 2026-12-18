@@ -1,6 +1,6 @@
 /* Контент приложения. Все тексты статичны, хранятся локально и не загружаются из сети. */
 window.PUTEVODITEL = {
-  version: '0.8.1',
+  version: '0.9.0',
 
   situations: [
     /* 1. ПРИШЛО ПИСЬМО */
@@ -46,7 +46,7 @@ window.PUTEVODITEL = {
       phrases: [
         { de: 'Ich habe ein Schreiben bekommen und verstehe es nicht. Können Sie mir bitte helfen?', ru: 'Я получил(а) письмо и не понимаю его. Можете мне помочь?' },
         { de: 'Was muss ich bis wann tun?', ru: 'Что и до какого срока мне нужно сделать?' },
-        { de: 'Ich möchte einen Termin bei der Beratungsstelle.', ru: 'Я хочу записаться на консультацию.' },
+        { de: 'Ich möchte einen Termin bei der Beratungsstelle vereinbaren.', ru: 'Я хочу записаться на консультацию.' },
         { de: 'Wann wurde das Schreiben zugestellt?', ru: 'Когда это письмо было вручено?' },
         { de: 'Bitte geben Sie mir eine Kopie des Schreibens.', ru: 'Пожалуйста, дайте мне копию письма.' }
       ],
@@ -195,7 +195,7 @@ window.PUTEVODITEL = {
         { name: 'Независимая Beratung', text: 'Asylberatung, Migrationsberatung. Помогут понять, можно ли вам работать, и проверить документы.' }
       ],
       phrases: [
-        { de: 'Ich habe meinen Asylantrag am [Datum] registriert bekommen. Ab wann darf ich arbeiten?', ru: 'Моё заявление на убежище зарегистрировали [дата]. С какого момента мне можно работать?' },
+        { de: 'Mein Asylantrag wurde am [Datum] registriert. Ab wann darf ich arbeiten?', ru: 'Моё заявление на убежище зарегистрировали [дата]. С какого момента мне можно работать?' },
         { de: 'Ich möchte nach § 61 AsylG eine Erlaubnis zur Arbeit beantragen.', ru: 'Я хочу подать заявление на разрешение работать по § 61 AsylG.' },
         { de: 'Braucht die Bundesagentur für Arbeit dafür eine Zustimmung?', ru: 'Нужно ли для этого согласие Bundesagentur für Arbeit?' },
         { de: 'Bitte geben Sie mir das Ergebnis schriftlich.', ru: 'Пожалуйста, дайте мне результат письменно.' },
@@ -332,7 +332,7 @@ window.PUTEVODITEL = {
       ],
       phrases: [
         { de: 'Guten Tag. Hier sind meine Dokumente.', ru: 'Здравствуйте. Вот мои документы.' },
-        { de: 'Ich verstehe Sie nicht. Brauche ich einen Dolmetscher?', ru: 'Я вас не понимаю. Мне нужен переводчик?' },
+        { de: 'Ich verstehe Sie nicht. Ich brauche einen Dolmetscher.', ru: 'Я вас не понимаю. Мне нужен переводчик?' },
         { de: 'Warum werde ich kontrolliert?', ru: 'Почему меня проверяют?' },
         { de: 'Wohin bringen Sie mich?', ru: 'Куда вы меня везёте?' },
         { de: 'Ich möchte meine Beratungsstelle anrufen.', ru: 'Я хочу позвонить в свой консультационный центр.' },
