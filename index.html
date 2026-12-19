@@ -46,11 +46,20 @@
     Нет интернета — приложение работает офлайн
   </div>
 
+  <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden>
+    <span class="update-banner-text">Есть обновление. Закрой и открой приложение, чтобы обновиться.</span>
+    <button type="button" class="update-banner-close" id="update-banner-close" aria-label="Закрыть сообщение об обновлении">×</button>
+  </div>
+
   <header class="topbar">
     <div class="topbar-inner">
-      <a id="back-link" class="topbar-back is-hidden" href="#/" aria-hidden="true" tabindex="-1">‹ Главная</a>
+      <a id="back-link" class="topbar-back is-hidden" href="#/" aria-label="Назад" aria-hidden="true" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg>
+      </a>
       <span id="top-title" class="topbar-title">Путеводитель</span>
-      <a class="topbar-info" href="#/about" aria-label="О приложении и приватности">i</a>
+      <div id="top-actions" class="topbar-actions">
+        <a class="topbar-icon topbar-info" href="#/about" aria-label="О приложении и приватности">i</a>
+      </div>
     </div>
   </header>
 

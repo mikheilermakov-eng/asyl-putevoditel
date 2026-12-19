@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '0.9.0' };
+  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '1.0.0' };
   var situationsById = {};
   DATA.situations.forEach(function (s) { situationsById[s.id] = s; });
 
@@ -17,11 +17,23 @@
   var app = document.getElementById('app');
   var backLink = document.getElementById('back-link');
   var topTitle = document.getElementById('top-title');
+  var topActions = document.getElementById('top-actions');
   var offlineBanner = document.getElementById('offline-banner');
   var bottomNavItems = document.querySelectorAll('.bottom-nav__item');
   var bottomNav = document.querySelector('.bottom-nav');
   var navBubble = document.querySelector('.bottom-nav__bubble');
   var APP_URL = 'https://mikheilermakov-eng.github.io/asyl-putevoditel/';
+
+  /* Ссылка на канал WhatsApp. Пока пусто — кнопка показывает заглушку.
+     Вставьте адрес канала одной строкой, например 'https://whatsapp.com/channel/...'. */
+  var WHATSAPP_CHANNEL_URL = '';
+
+  var TOP_INFO_HTML = '<a class="topbar-icon topbar-info" href="#/about" aria-label="О приложении и приватности">i</a>';
+
+  function setTopActions(favHtml) {
+    if (!topActions) return;
+    topActions.innerHTML = (favHtml || '') + TOP_INFO_HTML;
+  }
 
   var MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   var WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
@@ -150,11 +162,11 @@
   function fitTopTitle() {
     if (!topTitle) return;
     var w = window.innerWidth || document.documentElement.clientWidth || 375;
-    var size = Math.max(12.5, Math.min(16, w * 0.036));
+    var size = Math.max(10, Math.min(15, w * 0.038));
     topTitle.style.fontSize = size + 'px';
     var guard = 0;
-    while (size > 10 && guard < 30 &&
-      (topTitle.scrollHeight > topTitle.clientHeight || topTitle.scrollWidth > topTitle.clientWidth)) {
+    while (size > 9.5 && guard < 30 &&
+      (topTitle.scrollHeight > topTitle.clientHeight + 1 || topTitle.scrollWidth > topTitle.clientWidth + 1)) {
       size -= 0.5;
       topTitle.style.fontSize = size + 'px';
       guard++;
@@ -768,6 +780,8 @@
 
   var STAR_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6z"/></svg>';
 
+  var WHATSAPP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.5 11.6a8.4 8.4 0 0 1-12.4 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6Z"/><path d="M8.6 7.9c.3-.1.7 0 .9.3l1 1.6c.1.3.1.6-.1.8l-.7.8c.6 1.2 1.6 2.2 2.8 2.8l.8-.7c.2-.2.5-.2.8-.1l1.6 1c.3.2.4.6.3.9-.3.9-1.2 1.5-2.2 1.4-3.7-.4-6.6-3.3-7-7-.1-1 .5-1.9 1.4-2.2Z"/></svg>';
+
   function loadFavorites() {
     return readStoredList(FAVORITES_KEY).filter(function (f) {
       return f && typeof f === 'object' && (f.kind === 'norm' || f.kind === 'situation') && typeof f.key === 'string' && f.key;
@@ -1312,7 +1326,7 @@
     var lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Putevoditel po Asyl//Sroki 0.9.0//RU',
+      'PRODID:-//Putevoditel po Asyl//Sroki 1.0.0//RU',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH'
     ];
@@ -1552,7 +1566,7 @@
 
   var HOME_GROUPS = [
     { id: 'urgent', title: 'Срочно', ids: ['letter', 'refusal', 'police', 'interview', 'dublin', 'lost-doc'] },
-    { id: 'daily', title: 'Повседневное', ids: ['doctor', 'work', 'payments', 'relocation', 'contracts', 'positive', 'kids-school'] }
+    { id: 'daily', title: 'Повседневное', ids: ['doctor', 'work', 'payments', 'relocation', 'contracts', 'positive', 'kids-school', 'ukraine-24'] }
   ];
 
   function situationTile(s) {
@@ -1618,13 +1632,22 @@
     return '<section class="block"><h2 class="block-title">' + esc(title) + '</h2>' + inner + '</section>';
   }
 
+  function foldHtml(inner) {
+    return '<details class="fold">' +
+      '<summary class="fold-btn">' +
+        '<span class="fold-label fold-label--show">Показать подробнее</span>' +
+        '<span class="fold-label fold-label--hide">Свернуть</span>' +
+      '</summary>' +
+      '<div class="fold-body">' + inner + '</div>' +
+    '</details>';
+  }
+
   function renderSituation(s) {
     var h = '<article class="view situation">';
 
     h += '<div class="sit-head">' +
       '<div class="sit-icon" aria-hidden="true">' + s.icon + '</div>' +
       '<div class="sit-head-text"><h1 class="view-title">' + esc(s.title) + '</h1><p class="lead">' + esc(s.short) + '</p></div>' +
-      favButtonHtml(isFavorite('situation', s.id), 'data-fav-kind="situation" data-fav-id="' + esc(s.id) + '"') +
     '</div>';
     h += '<p id="fav-status" class="fav-status" role="status" aria-live="polite"></p>';
 
@@ -1632,38 +1655,51 @@
       h += '<div class="note note--danger"><strong>Срочно.</strong> ' + esc(s.urgent) + '</div>';
     }
 
-    h += section('Что это значит', s.meaning.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join(''));
+    h += section('Что это значит', (s.meaning || []).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join(''));
 
-    h += section('Что делать по шагам',
-      '<ol class="steps">' + s.steps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>');
+    var steps = s.steps || [];
+    var visibleSteps = s.id === 'ukraine-24' ? steps.length : 3;
+    var stepsHtml = '<ol class="steps">' + steps.slice(0, visibleSteps).map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>';
+    var restSteps = steps.slice(visibleSteps);
+    if (restSteps.length) {
+      stepsHtml += foldHtml('<ol class="steps steps--rest" start="' + (visibleSteps + 1) + '">' + restSteps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>');
+    }
+    h += section('Что делать по шагам', stepsHtml);
 
-    h += section('Сроки', s.deadlines.map(function (d) {
+    h += section('Сроки', (s.deadlines || []).map(function (d) {
       return '<div class="deadline' + (d.uncertain ? ' deadline--unknown' : '') + '">' +
         '<div class="deadline-title">' + (d.uncertain ? '<span class="deadline-flag" aria-hidden="true">i</span>' : '') + esc(d.title) + '</div>' +
-        '<div class="deadline-text">' + esc(d.text) + '</div>' +
+        (d.text ? '<div class="deadline-text">' + esc(d.text) + '</div>' : '') +
         (d.law ? '<div class="deadline-law">' + esc(d.law) + '</div>' : '') +
       '</div>';
     }).join(''));
 
-    h += section('Куда обращаться', '<ul class="contacts">' + s.contacts.map(function (c) {
+    h += section('Куда обращаться', '<ul class="contacts">' + (s.contacts || []).map(function (c) {
       return '<li><strong>' + esc(c.name) + '</strong><span>' + esc(c.text) + '</span></li>';
     }).join('') + '</ul>');
 
-    h += section('Готовые фразы по-немецки',
-      '<p class="hint">Покажите экран или скопируйте фразу. Русский перевод — под немецким текстом.</p>' +
-      s.phrases.map(function (p) {
-        return '<div class="phrase">' +
-          '<div class="phrase-body">' +
-            '<div class="phrase-de" lang="de">' + esc(p.de) + '</div>' +
-            '<div class="phrase-ru">' + esc(p.ru) + '</div>' +
-          '</div>' +
-          '<button type="button" class="copy-btn" data-copy="' + esc(p.de) + '" aria-label="Скопировать фразу">Копировать</button>' +
-        '</div>';
-      }).join(''));
+    var phrases = s.phrases || [];
+    if (phrases.length) {
+      var phrasesInner = '<p class="hint">Покажите экран или скопируйте фразу. Русский перевод — под немецким текстом.</p>' +
+        phrases.map(function (p) {
+          return '<div class="phrase">' +
+            '<div class="phrase-body">' +
+              '<div class="phrase-de" lang="de">' + esc(p.de) + '</div>' +
+              '<div class="phrase-ru">' + esc(p.ru) + '</div>' +
+            '</div>' +
+            '<button type="button" class="copy-btn" data-copy="' + esc(p.de) + '" aria-label="Скопировать фразу">Копировать</button>' +
+          '</div>';
+        }).join('');
+      h += section('Готовые фразы по-немецки', foldHtml(phrasesInner));
+    }
 
-    h += section('Немецкие термины', '<dl class="terms">' + s.terms.map(function (t) {
-      return '<div class="term"><dt lang="de">' + esc(t.de) + '</dt><dd>' + esc(t.ru) + '</dd></div>';
-    }).join('') + '</dl>');
+    var terms = s.terms || [];
+    if (terms.length) {
+      var termsInner = '<dl class="terms">' + terms.map(function (t) {
+        return '<div class="term"><dt lang="de">' + esc(t.de) + '</dt><dd>' + esc(t.ru) + '</dd></div>';
+      }).join('') + '</dl>';
+      h += section('Немецкие термины', foldHtml(termsInner));
+    }
 
     h += disclaimerHtml();
 
@@ -2385,7 +2421,7 @@
       var r = viewport.getBoundingClientRect();
       pan = {
         id: id, startCx: p.cx, startCy: p.cy,
-        startOx: ox, startOy: oy, startScale: scale,
+        startOx: ox, startOy: oy,
         width: r.width || 1, height: r.height || 1
       };
       mode = 'pan';
@@ -2434,8 +2470,8 @@
         var dxp = p.cx - pan.startCx, dyp = p.cy - pan.startCy;
         if (!moved && (Math.abs(dxp) > 8 || Math.abs(dyp) > 8)) moved = true;
         if (moved) {
-          ox = pan.startOx - dxp / (pan.width * pan.startScale);
-          oy = pan.startOy - dyp / (pan.height * pan.startScale);
+          ox = pan.startOx - dxp / pan.width;
+          oy = pan.startOy - dyp / pan.height;
           apply();
           if (e.cancelable) e.preventDefault();
         }
@@ -2790,7 +2826,7 @@
   }
 
   function renderAbout() {
-    var v = DATA.version || '0.9.0';
+    var v = DATA.version || '1.0.0';
     function li(items) {
       return '<ul class="plain-list">' + items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul>';
     }
@@ -2839,7 +2875,7 @@
     '</section>';
   }
 
-  /* ---------- 0.9.0: Настройки ---------- */
+  /* ---------- 1.0.0: Настройки ---------- */
 
   function renderSettings() {
     function seg(attr, value, label) {
@@ -2884,7 +2920,7 @@
     syncSettingsUi();
   }
 
-  /* ---------- 0.9.0: Контакты и адреса ANKER ---------- */
+  /* ---------- 1.0.0: Контакты и адреса ANKER ---------- */
 
   function findAnkerItem(blockId, prefix) {
     for (var i = 0; i < ANKER_BLOCKS.length; i++) {
@@ -2900,6 +2936,18 @@
 
   function contactItemHtml(item) {
     return '<div class="contact-item"><strong>' + esc(item[0]) + '</strong><span>' + esc(item[1]) + '</span></div>';
+  }
+
+  function contactBlockCardHtml(b) {
+    var items = b.items || [];
+    var visible = items.slice(0, 2).map(contactItemHtml).join('');
+    var rest = items.slice(2).map(contactItemHtml).join('');
+    return '<div class="contact-block-card">' +
+      '<h3>' + esc(b.title) + '</h3>' +
+      '<p class="contact-block-de">' + esc(b.de) + '</p>' +
+      visible +
+      (rest ? foldHtml(rest) : '') +
+    '</div>';
   }
 
   function renderContacts() {
@@ -2924,19 +2972,13 @@
 
     var blockCards = ANKER_BLOCKS.filter(function (b) {
       return b.id !== 'bus' && b.id !== 'wlan';
-    }).map(function (b) {
-      return '<div class="contact-block-card">' +
-        '<h3>' + esc(b.title) + '</h3>' +
-        '<p class="contact-block-de">' + esc(b.de) + '</p>' +
-        b.items.map(contactItemHtml).join('') +
-      '</div>';
-    }).join('');
+    }).map(contactBlockCardHtml).join('');
 
     var bus = null;
     for (var i = 0; i < ANKER_BLOCKS.length; i++) {
       if (ANKER_BLOCKS[i].id === 'bus') { bus = ANKER_BLOCKS[i]; break; }
     }
-    var busHtml = bus ? '<div class="contact-block-card"><h3>' + esc(bus.title) + '</h3><p class="contact-block-de">' + esc(bus.de) + '</p>' + bus.items.map(contactItemHtml).join('') + '</div>' : '';
+    var busHtml = bus ? contactBlockCardHtml(bus) : '';
 
     return '<section class="view">' +
       '<h1 class="view-title">Контакты и адреса</h1>' +
@@ -2965,8 +3007,10 @@
   /* ---------- Ещё: поделиться и QR ---------- */
 
   function renderMore() {
-    var v = DATA.version || '0.9.0';
+    var v = DATA.version || '1.0.0';
     var favCount = loadFavorites().length;
+    var waHref = WHATSAPP_CHANNEL_URL || '#';
+    var waAttrs = WHATSAPP_CHANNEL_URL ? ' target="_blank" rel="noopener noreferrer"' : ' aria-disabled="true"';
     return '<section class="view more-view">' +
       '<h1 class="view-title">Ещё</h1>' +
       '<div class="more-list">' +
@@ -2989,6 +3033,16 @@
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 20h16M6 20V8.6L12 4l6 4.6V20"/><path d="M9.6 20v-5h4.8v5"/></svg>' +
           '</span>' +
           '<span class="more-card-title">Контакты и адреса</span>' +
+          '<span class="more-chev" aria-hidden="true">›</span>' +
+        '</a>' +
+        '<a class="more-card" id="whatsapp-channel" href="' + esc(waHref) + '"' + waAttrs + '>' +
+          '<span class="more-icon" aria-hidden="true">' +
+            WHATSAPP_SVG +
+          '</span>' +
+          '<span class="more-card-body">' +
+            '<span class="more-card-title">Канал приложения в WhatsApp</span>' +
+            '<span class="more-card-sub">Новости и новые версии</span>' +
+          '</span>' +
           '<span class="more-chev" aria-hidden="true">›</span>' +
         '</a>' +
         '<a class="more-card" href="#/settings">' +
@@ -3053,6 +3107,15 @@
   function initMore() {
     var btn = document.getElementById('share-app');
     var status = document.getElementById('share-status');
+    var wa = document.getElementById('whatsapp-channel');
+    if (wa) {
+      wa.addEventListener('click', function (e) {
+        if (!WHATSAPP_CHANNEL_URL) {
+          e.preventDefault();
+          setShareStatus(status, 'Ссылка на канал скоро появится', false);
+        }
+      });
+    }
     if (!btn) return;
     btn.addEventListener('click', function () {
       function copyLink() {
@@ -3147,7 +3210,7 @@
     var r = item.getBoundingClientRect();
     var x = r.left - navRect.left - bottomNav.clientLeft + (r.width - navBubble.offsetWidth) / 2;
     navBubble.style.transform = 'translate3d(' + Math.round(x) + 'px, 0, 0)';
-    navBubble.style.opacity = '1';
+    navBubble.style.opacity = active === 'map' ? '0' : '1';
   }
 
   function updateBottomNav(route) {
@@ -3182,11 +3245,13 @@
     }
     currentRoute = route;
     backLink.href = '#/';
+    setTopActions('');
 
     if (route.name === 'situation') {
       var s = situationsById[route.id];
       if (!s) { location.replace('#/'); return; }
       app.innerHTML = renderSituation(s);
+      setTopActions(favButtonHtml(isFavorite('situation', s.id), 'data-fav-kind="situation" data-fav-id="' + esc(s.id) + '"'));
       topTitle.textContent = s.title;
       setBack(true);
       document.title = s.title + ' — Путеводитель по Asyl';
@@ -3317,6 +3382,13 @@
     copyText(btn.getAttribute('data-copy') || '', btn);
   });
 
+  if (topActions) {
+    topActions.addEventListener('click', function (e) {
+      var favBtn = e.target && e.target.closest ? e.target.closest('[data-fav-kind]') : null;
+      if (favBtn) toggleFavoriteFromButton(favBtn);
+    });
+  }
+
   function afterSituationRender() { /* задел для будущих улучшений */ }
 
   /* ---------- Калькулятор ---------- */
@@ -3432,11 +3504,59 @@
     });
   }
 
-  if ('serviceWorker' in navigator) {
+  /* ---------- Обновление приложения ---------- */
+
+  function initServiceWorkerUpdates() {
+    if (!('serviceWorker' in navigator)) return;
+    var banner = document.getElementById('update-banner');
+    var closeBtn = document.getElementById('update-banner-close');
+    var dismissed = false;
+
+    function showBanner() {
+      if (!banner || dismissed) return;
+      banner.hidden = false;
+    }
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        dismissed = true;
+        if (banner) banner.hidden = true;
+      });
+    }
+
+    // Плашка нужна только когда страницей уже управляет прежняя версия.
+    var hadController = !!navigator.serviceWorker.controller;
+
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js').catch(function (err) {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        if (reg.waiting && hadController) showBanner();
+        reg.addEventListener('updatefound', function () {
+          var installing = reg.installing;
+          if (!installing) return;
+          dismissed = false;
+          installing.addEventListener('statechange', function () {
+            if (installing.state === 'installed' && hadController) showBanner();
+          });
+        });
+        function checkForUpdate() {
+          if (document.visibilityState === 'hidden') return;
+          reg.update().then(function () {
+            if (reg.waiting && hadController) showBanner();
+          }).catch(function () { /* нет сети или проверка недоступна */ });
+        }
+        document.addEventListener('visibilitychange', checkForUpdate);
+        window.addEventListener('pageshow', checkForUpdate);
+      }).catch(function (err) {
         if (window.console && console.warn) console.warn('Service worker не зарегистрирован:', err);
       });
     });
+
+    if (navigator.serviceWorker.addEventListener) {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadController) showBanner();
+      });
+    }
   }
+
+  initServiceWorkerUpdates();
 })();
