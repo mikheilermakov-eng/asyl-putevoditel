@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '1.0.0' };
+  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '1.0.1' };
   var situationsById = {};
   DATA.situations.forEach(function (s) { situationsById[s.id] = s; });
 
@@ -1326,7 +1326,7 @@
     var lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Putevoditel po Asyl//Sroki 1.0.0//RU',
+      'PRODID:-//Putevoditel po Asyl//Sroki 1.0.1//RU',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH'
     ];
@@ -2826,7 +2826,7 @@
   }
 
   function renderAbout() {
-    var v = DATA.version || '1.0.0';
+    var v = DATA.version || '1.0.1';
     function li(items) {
       return '<ul class="plain-list">' + items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul>';
     }
@@ -2875,7 +2875,7 @@
     '</section>';
   }
 
-  /* ---------- 1.0.0: Настройки ---------- */
+  /* ---------- 1.0.1: Настройки ---------- */
 
   function renderSettings() {
     function seg(attr, value, label) {
@@ -2920,7 +2920,7 @@
     syncSettingsUi();
   }
 
-  /* ---------- 1.0.0: Контакты и адреса ANKER ---------- */
+  /* ---------- 1.0.1: Контакты и адреса ANKER ---------- */
 
   function findAnkerItem(blockId, prefix) {
     for (var i = 0; i < ANKER_BLOCKS.length; i++) {
@@ -3007,7 +3007,7 @@
   /* ---------- Ещё: поделиться и QR ---------- */
 
   function renderMore() {
-    var v = DATA.version || '1.0.0';
+    var v = DATA.version || '1.0.1';
     var favCount = loadFavorites().length;
     var waHref = WHATSAPP_CHANNEL_URL || '#';
     var waAttrs = WHATSAPP_CHANNEL_URL ? ' target="_blank" rel="noopener noreferrer"' : ' aria-disabled="true"';

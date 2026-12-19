@@ -1505,40 +1505,6 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
   transform: scale(0.95);
 }
 
-/* Центральная кнопка «Карта»: всегда залита синим градиентом, внутри панели */
-.bottom-nav__item--map {
-  z-index: 2;
-  width: 58px;
-  height: 58px;
-  min-width: 58px;
-  min-height: 58px;
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  background: var(--grad-primary);
-  color: #ffffff;
-  box-shadow: 0 3px 10px rgba(10, 79, 208, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: box-shadow 0.2s ease, transform 0.08s ease;
-}
-
-.bottom-nav__item--map svg {
-  width: 27px;
-  height: 27px;
-}
-
-.bottom-nav__item--map:active {
-  background: var(--grad-primary);
-  transform: scale(0.95);
-}
-
-.bottom-nav__item--map[aria-current="page"] {
-  color: #ffffff;
-  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--brand), 0 4px 12px rgba(10, 79, 208, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-.bottom-nav__item--map[aria-current="page"]:active {
-  background: var(--grad-primary);
-  transform: scale(0.95);
-}
-
 .bottom-nav__item:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
