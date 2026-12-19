@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '1.0.2' };
+  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '1.0.3' };
   var situationsById = {};
   DATA.situations.forEach(function (s) { situationsById[s.id] = s; });
 
@@ -24,9 +24,6 @@
   var navBubble = document.querySelector('.bottom-nav__bubble');
   var APP_URL = 'https://mikheilermakov-eng.github.io/asyl-putevoditel/';
 
-  /* Ссылка на канал WhatsApp. Пока пусто — кнопка показывает заглушку.
-     Вставьте адрес канала одной строкой, например 'https://whatsapp.com/channel/...'. */
-  var WHATSAPP_CHANNEL_URL = '';
 
   var TOP_INFO_HTML = '<a class="topbar-icon topbar-info" href="#/about" aria-label="О приложении и приватности">i</a>';
 
@@ -780,7 +777,6 @@
 
   var STAR_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6z"/></svg>';
 
-  var WHATSAPP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.5 11.6a8.4 8.4 0 0 1-12.4 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6Z"/><path d="M8.6 7.9c.3-.1.7 0 .9.3l1 1.6c.1.3.1.6-.1.8l-.7.8c.6 1.2 1.6 2.2 2.8 2.8l.8-.7c.2-.2.5-.2.8-.1l1.6 1c.3.2.4.6.3.9-.3.9-1.2 1.5-2.2 1.4-3.7-.4-6.6-3.3-7-7-.1-1 .5-1.9 1.4-2.2Z"/></svg>';
 
   function loadFavorites() {
     return readStoredList(FAVORITES_KEY).filter(function (f) {
@@ -1326,7 +1322,7 @@
     var lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Putevoditel po Asyl//Sroki 1.0.2//RU',
+      'PRODID:-//Putevoditel po Asyl//Sroki 1.0.3//RU',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH'
     ];
@@ -2826,7 +2822,7 @@
   }
 
   function renderAbout() {
-    var v = DATA.version || '1.0.2';
+    var v = DATA.version || '1.0.3';
     function li(items) {
       return '<ul class="plain-list">' + items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul>';
     }
@@ -2875,7 +2871,7 @@
     '</section>';
   }
 
-  /* ---------- 1.0.2: Настройки ---------- */
+  /* ---------- 1.0.3: Настройки ---------- */
 
   function renderSettings() {
     function seg(attr, value, label) {
@@ -2920,7 +2916,7 @@
     syncSettingsUi();
   }
 
-  /* ---------- 1.0.2: Контакты и адреса ANKER ---------- */
+  /* ---------- 1.0.3: Контакты и адреса ANKER ---------- */
 
   function findAnkerItem(blockId, prefix) {
     for (var i = 0; i < ANKER_BLOCKS.length; i++) {
@@ -3007,10 +3003,8 @@
   /* ---------- Ещё: поделиться и QR ---------- */
 
   function renderMore() {
-    var v = DATA.version || '1.0.2';
+    var v = DATA.version || '1.0.3';
     var favCount = loadFavorites().length;
-    var waHref = WHATSAPP_CHANNEL_URL || '#';
-    var waAttrs = WHATSAPP_CHANNEL_URL ? ' target="_blank" rel="noopener noreferrer"' : ' aria-disabled="true"';
     return '<section class="view more-view">' +
       '<h1 class="view-title">Ещё</h1>' +
       '<div class="more-list">' +
@@ -3033,16 +3027,6 @@
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 20h16M6 20V8.6L12 4l6 4.6V20"/><path d="M9.6 20v-5h4.8v5"/></svg>' +
           '</span>' +
           '<span class="more-card-title">Контакты и адреса</span>' +
-          '<span class="more-chev" aria-hidden="true">›</span>' +
-        '</a>' +
-        '<a class="more-card" id="whatsapp-channel" href="' + esc(waHref) + '"' + waAttrs + '>' +
-          '<span class="more-icon" aria-hidden="true">' +
-            WHATSAPP_SVG +
-          '</span>' +
-          '<span class="more-card-body">' +
-            '<span class="more-card-title">Канал приложения в WhatsApp</span>' +
-            '<span class="more-card-sub">Новости и новые версии</span>' +
-          '</span>' +
           '<span class="more-chev" aria-hidden="true">›</span>' +
         '</a>' +
         '<a class="more-card" href="#/settings">' +
@@ -3107,15 +3091,6 @@
   function initMore() {
     var btn = document.getElementById('share-app');
     var status = document.getElementById('share-status');
-    var wa = document.getElementById('whatsapp-channel');
-    if (wa) {
-      wa.addEventListener('click', function (e) {
-        if (!WHATSAPP_CHANNEL_URL) {
-          e.preventDefault();
-          setShareStatus(status, 'Ссылка на канал скоро появится', false);
-        }
-      });
-    }
     if (!btn) return;
     btn.addEventListener('click', function () {
       function copyLink() {
