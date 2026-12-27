@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], version: '1.0.3' };
+  var DATA = window.PUTEVODITEL || { situations: [], calcTypes: [], states: [], schemes: [], version: '1.1.0' };
   var situationsById = {};
   DATA.situations.forEach(function (s) { situationsById[s.id] = s; });
 
@@ -24,6 +24,9 @@
   var navBubble = document.querySelector('.bottom-nav__bubble');
   var APP_URL = 'https://mikheilermakov-eng.github.io/asyl-putevoditel/';
 
+  /* Ссылка на канал WhatsApp. Пока пусто — кнопка показывает заглушку.
+     Вставьте адрес канала одной строкой, например 'https://whatsapp.com/channel/...'. */
+  var WHATSAPP_CHANNEL_URL = '';
 
   var TOP_INFO_HTML = '<a class="topbar-icon topbar-info" href="#/about" aria-label="О приложении и приватности">i</a>';
 
@@ -777,6 +780,7 @@
 
   var STAR_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6z"/></svg>';
 
+  var WHATSAPP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.5 11.6a8.4 8.4 0 0 1-12.4 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6Z"/><path d="M8.6 7.9c.3-.1.7 0 .9.3l1 1.6c.1.3.1.6-.1.8l-.7.8c.6 1.2 1.6 2.2 2.8 2.8l.8-.7c.2-.2.5-.2.8-.1l1.6 1c.3.2.4.6.3.9-.3.9-1.2 1.5-2.2 1.4-3.7-.4-6.6-3.3-7-7-.1-1 .5-1.9 1.4-2.2Z"/></svg>';
 
   function loadFavorites() {
     return readStoredList(FAVORITES_KEY).filter(function (f) {
@@ -1322,7 +1326,7 @@
     var lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Putevoditel po Asyl//Sroki 1.0.3//RU',
+      'PRODID:-//Putevoditel po Asyl//Sroki 1.1.0//RU',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH'
     ];
@@ -1638,6 +1642,220 @@
     '</details>';
   }
 
+  /* ---------- 1.1.0: Схемы (обычный DOM + inline SVG, текст через textContent) ---------- */
+
+  function schemeById(id) {
+    var list = (DATA && DATA.schemes) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function schemeMountHtml(id) {
+    return '<div class="scheme-mount" data-scheme="' + esc(id) + '"></div>';
+  }
+
+  function schemeEl(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+
+  function schemeArrowSvg() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'scheme-arrow');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M12 4v15M6.5 13.5 12 19l5.5-5.5');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function buildTimelineBody(scheme, opts) {
+    opts = opts || {};
+    var delivery = parseISODate(opts.date || '');
+    var stateId = opts.stateId || null;
+    var ol = schemeEl('ol', 'scheme-timeline');
+    (scheme.nodes || []).forEach(function (n) {
+      var li = schemeEl('li', 'scheme-step');
+      li.appendChild(schemeEl('span', 'scheme-dot'));
+      var body = schemeEl('div', 'scheme-step-body');
+      body.appendChild(schemeEl('div', 'scheme-step-title', n.title));
+      var text = n.text || '';
+      var dateText = '';
+      if (scheme.calc && n.typeId) {
+        var t = calcTypeById(n.typeId);
+        if (t) {
+          text = t.label + (t.law ? ' · ' + t.law : '');
+          if (delivery) dateText = fmtLong(calcDeadline(delivery, t, stateId).final);
+        }
+      } else if (scheme.calc && n.key === 'start' && delivery) {
+        dateText = fmtLong(delivery);
+      }
+      if (n.time) body.appendChild(schemeEl('div', 'scheme-time', n.time));
+      if (text) body.appendChild(schemeEl('div', 'scheme-step-text', text));
+      if (dateText) body.appendChild(schemeEl('div', 'scheme-date', dateText));
+      if (scheme.calc && n.typeId && !delivery) {
+        body.appendChild(schemeEl('div', 'scheme-date scheme-date--empty', 'Дата появится после расчёта в калькуляторе'));
+      }
+      li.appendChild(body);
+      ol.appendChild(li);
+    });
+    return ol;
+  }
+
+  function buildStepsBody(scheme) {
+    var wrap = schemeEl('div', 'scheme-steps-wrap');
+    var ol = schemeEl('ol', 'scheme-steps');
+    var nodes = scheme.nodes || [];
+    nodes.forEach(function (n, i) {
+      var li = schemeEl('li', 'scheme-step-card');
+      var head = schemeEl('div', 'scheme-step-card-head');
+      head.appendChild(schemeEl('span', 'scheme-step-num', String(i + 1)));
+      head.appendChild(schemeEl('div', 'scheme-step-title', n.title));
+      li.appendChild(head);
+      if (n.text) li.appendChild(schemeEl('div', 'scheme-step-text', n.text));
+      ol.appendChild(li);
+      if (i < nodes.length - 1) {
+        var arrowLi = schemeEl('li', 'scheme-arrow-row');
+        arrowLi.setAttribute('aria-hidden', 'true');
+        arrowLi.appendChild(schemeArrowSvg());
+        ol.appendChild(arrowLi);
+      }
+    });
+    wrap.appendChild(ol);
+    if (scheme.branches && scheme.branches.length) {
+      var arrowRow = schemeEl('div', 'scheme-arrow-row');
+      arrowRow.setAttribute('aria-hidden', 'true');
+      arrowRow.appendChild(schemeArrowSvg());
+      wrap.appendChild(arrowRow);
+      var branches = schemeEl('div', 'scheme-branches');
+      scheme.branches.forEach(function (b) {
+        var card = schemeEl('div', 'scheme-branch scheme-branch--' + (b.tone || 'neutral'));
+        card.appendChild(schemeEl('div', 'scheme-branch-title', b.title));
+        if (b.text) card.appendChild(schemeEl('div', 'scheme-step-text', b.text));
+        if (b.link && b.link.href) {
+          var a = schemeEl('a', 'scheme-link', b.link.label || b.link.href);
+          a.setAttribute('href', b.link.href);
+          card.appendChild(a);
+        }
+        branches.appendChild(card);
+      });
+      wrap.appendChild(branches);
+    }
+    return wrap;
+  }
+
+  function buildWeekBody(scheme) {
+    var wrap = schemeEl('div', 'scheme-week');
+    (scheme.days || []).forEach(function (d) {
+      var card = schemeEl('div', 'scheme-day');
+      card.appendChild(schemeEl('div', 'scheme-day-name', d.day));
+      var wins = schemeEl('div', 'scheme-windows');
+      (d.windows || []).forEach(function (w) {
+        wins.appendChild(schemeEl('span', 'scheme-window', w));
+      });
+      card.appendChild(wins);
+      wrap.appendChild(card);
+    });
+    (scheme.notes || []).forEach(function (t) {
+      wrap.appendChild(schemeEl('div', 'scheme-note-item', t));
+    });
+    return wrap;
+  }
+
+  function buildRouteBody(scheme) {
+    var wrap = schemeEl('div', 'scheme-routes');
+    (scheme.routes || []).forEach(function (r) {
+      var card = schemeEl('div', 'scheme-route');
+      card.appendChild(schemeEl('div', 'scheme-route-title', r.title));
+      var path = schemeEl('ol', 'scheme-path');
+      (r.stops || []).forEach(function (s, i) {
+        var li = schemeEl('li', 'scheme-stop');
+        li.appendChild(schemeEl('span', 'scheme-stop-dot'));
+        li.appendChild(schemeEl('span', 'scheme-stop-name', s));
+        path.appendChild(li);
+        if (i === 0 && r.lineLabel) {
+          var lineLi = schemeEl('li', 'scheme-line-row');
+          lineLi.appendChild(schemeEl('span', 'scheme-line-rail'));
+          lineLi.appendChild(schemeEl('span', 'scheme-line-badge', r.lineLabel));
+          path.appendChild(lineLi);
+        }
+      });
+      card.appendChild(path);
+      if (r.note) card.appendChild(schemeEl('p', 'scheme-route-note', r.note));
+      wrap.appendChild(card);
+    });
+    if (scheme.branches && scheme.branches.length) {
+      var hub = schemeEl('div', 'scheme-route scheme-route--hub');
+      hub.appendChild(schemeEl('div', 'scheme-route-title', scheme.hubTitle || 'Дальше от ZOB'));
+      var list = schemeEl('ul', 'scheme-branch-list');
+      scheme.branches.forEach(function (b) {
+        var li = schemeEl('li', 'scheme-branch-item');
+        li.appendChild(schemeEl('span', 'scheme-line-badge', b.line));
+        var txt = schemeEl('div', 'scheme-branch-text');
+        txt.appendChild(schemeEl('div', 'scheme-branch-stop', b.stops));
+        if (b.note) txt.appendChild(schemeEl('div', 'scheme-branch-note', b.note));
+        li.appendChild(txt);
+        list.appendChild(li);
+      });
+      hub.appendChild(list);
+      if (scheme.branchesNote) hub.appendChild(schemeEl('p', 'scheme-route-note', scheme.branchesNote));
+      wrap.appendChild(hub);
+    }
+    return wrap;
+  }
+
+  function buildSchemeEl(scheme, opts) {
+    var fig = schemeEl('figure', 'scheme scheme--' + scheme.type + ' scheme--' + (scheme.status || 'official'));
+    fig.setAttribute('aria-label', 'Схема: ' + scheme.title);
+    var head = schemeEl('figcaption', 'scheme-head');
+    head.appendChild(schemeEl('span', 'scheme-badge', scheme.status === 'observation' ? 'По опыту жителей, спрашивай на месте' : 'Официальные данные'));
+    head.appendChild(schemeEl('h3', 'scheme-title', scheme.title));
+    fig.appendChild(head);
+
+    if (scheme.type === 'timeline') fig.appendChild(buildTimelineBody(scheme, opts));
+    else if (scheme.type === 'steps') fig.appendChild(buildStepsBody(scheme));
+    else if (scheme.type === 'week') fig.appendChild(buildWeekBody(scheme));
+    else if (scheme.type === 'route') fig.appendChild(buildRouteBody(scheme));
+
+    if (scheme.note) fig.appendChild(schemeEl('p', 'scheme-note', scheme.note));
+    if (scheme.warning) {
+      var warn = schemeEl('div', 'scheme-warning');
+      warn.setAttribute('role', 'note');
+      warn.appendChild(schemeEl('strong', '', 'Важно: '));
+      warn.appendChild(document.createTextNode(scheme.warning));
+      fig.appendChild(warn);
+    }
+    fig.appendChild(schemeEl('p', 'scheme-source', 'Источник: ' + scheme.source + ' · Проверено: ' + scheme.checked));
+    return fig;
+  }
+
+  function fillSchemeMount(mount, scheme, opts) {
+    if (!mount || !scheme) return;
+    while (mount.firstChild) mount.removeChild(mount.firstChild);
+    mount.appendChild(buildSchemeEl(scheme, opts));
+  }
+
+  function hydrateSchemes(root) {
+    var mounts = (root || document).querySelectorAll('[data-scheme]');
+    for (var i = 0; i < mounts.length; i++) {
+      if (mounts[i].firstChild) continue;
+      var s = schemeById(mounts[i].getAttribute('data-scheme'));
+      if (s) fillSchemeMount(mounts[i], s);
+    }
+  }
+
   function renderSituation(s) {
     var h = '<article class="view situation">';
 
@@ -1654,13 +1872,16 @@
     h += section('Что это значит', (s.meaning || []).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join(''));
 
     var steps = s.steps || [];
-    var visibleSteps = s.id === 'ukraine-24' ? steps.length : 3;
-    var stepsHtml = '<ol class="steps">' + steps.slice(0, visibleSteps).map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>';
-    var restSteps = steps.slice(visibleSteps);
+    var stepsHtml = '<ol class="steps">' + steps.slice(0, 3).map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>';
+    var restSteps = steps.slice(3);
     if (restSteps.length) {
-      stepsHtml += foldHtml('<ol class="steps steps--rest" start="' + (visibleSteps + 1) + '">' + restSteps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>');
+      stepsHtml += foldHtml('<ol class="steps steps--rest" start="4">' + restSteps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>');
     }
     h += section('Что делать по шагам', stepsHtml);
+
+    if (s.id === 'interview') {
+      h += section('Как устроена процедура Asyl', schemeMountHtml('asyl-steps'));
+    }
 
     h += section('Сроки', (s.deadlines || []).map(function (d) {
       return '<div class="deadline' + (d.uncertain ? ' deadline--unknown' : '') + '">' +
@@ -2122,7 +2343,7 @@
     }
   }
 
-  var ANKER_BLOCKS = [{"id":"A","x":25.4,"y":66.7,"title":"Блок A","de":"ZAB · Hausmeister","items":[["Zentrale Ausländerbehörde (ZAB)","Центральное ведомство по делам иностранцев: документы, разрешение на работу, распределение жилья."],["Hausmeister","Комендант / завхоз. Работает пн–пт с 9:00 до 15:00."],["Стенд с письмами — супер важное место","Стенд стоит у нижнего торца блока A со стороны Ahornstraße, между блоками A и B; на нём список фамилий — кому пришло письмо, проверяй каждый день, чтобы не упустить своё."]]},{"id":"B","x":34.1,"y":72.5,"title":"Блок B","de":"Medizin · Security · Registrierung","items":[["Medizinischer Bereich","Медицинский пункт / врач. Очередь долгая — 3–4 часа, закладывай время."],["Sicherheitsdienst (Security)","Охрана."],["Dolmetscher","Переводчики — средний подъезд, нулевой этаж."],["Registrierung","Регистрация."]]},{"id":"C","x":41.4,"y":62.5,"title":"Блок C","de":"BAMF","items":[["Bundesamt für Migration und Flüchtlinge (BAMF)","Федеральное ведомство по миграции и беженцам: процедура Asyl."]]},{"id":"D","x":33.4,"y":57.8,"title":"Блок D","de":"BAMF · Interview","items":[["BAMF — Interview","Если пришло письмо на интервью — приходить именно сюда, в назначенный день, к правому подъезду. Лучше за 15 минут."]]},{"id":"E","x":17.6,"y":54.6,"title":"Блок E","de":"Sozialamt · Gericht · Beratung","items":[["Amt für soziale Angelegenheiten","Ведомство по социальным вопросам (Sozialamt): выплаты, Bustickets (проездные билеты) и карта."],["Verwaltungsgericht","Административный суд."],["Flüchtlings- und Integrationsberatung / Asylverfahrensberatung","Консультация для беженцев и по процедуре Asyl."],["VHS-Kurs für Asyl","Курс VHS для соискателей убежища — там же, где Verfahrensberatung."],["Jugendtreff","Молодёжный клуб."]]},{"id":"F","x":10.3,"y":60,"title":"Блок F","de":"Schule · VHS","items":[["Schule","Школа."],["VHS-Einführungskurs","Вводный курс в Германию от VHS."]]},{"id":"G","x":24.8,"y":17.1,"title":"Блок G","de":"Materialausgabe · Poststelle","items":[["Materialausgabe","Выдача материалов: бытовые вещи для стирки и личной гигиены. С 9:00 до 10:30 и с 14:00 до 15:00."],["Poststelle (Postausgabe)","Почта: письма получать здесь каждый день пн–пт с 11:00 до 12:00."]]},{"id":"K","x":29.5,"y":25,"title":"Блок K","de":"Kleiderkammer","items":[["Kleiderkammer","Гардероб / выдача одежды. Внимание: карточки на одежду и обувь выдают на Materialausgabe в определённые дни — смотри информацию на стенде. Времени дают мало, а очередь зачастую долгая."]]},{"id":"H","x":39.8,"y":13.3,"title":"Блок H","de":"Kantine","items":[["Kantine","Столовая. Завтрак 7:30–9:00, обед 11:00–13:00, ужин 17:30–19:00."]]},{"id":"2","x":36.5,"y":85,"title":"Блок 2","de":"Sprachcafé · Musik · Kinder","items":[["Sprachcafé","Языковое кафе."],["Musikzentrum","Музыкальный центр."],["Eltern-Kind-Gruppe","Группа для родителей с детьми."],["Spielzimmer","Игровая комната."]]},{"id":"bus","x":63.4,"y":57.5,"title":"Bushaltestelle","de":"Остановка автобуса","items":[["Bushaltestelle","Остановка автобуса — за блоком 7, на Buchenstraße (значок H на карте)."],["Автобус 923 в город","Понедельник–пятница, примерно с 9:00. Отправление в :28 и :58 каждого часа, последний — в 17:28. Расписание примерное, проверяйте на остановке."]]},{"id":"wlan","x":25.9,"y":59.3,"title":"WLAN","de":"Wi-Fi","items":[["WLAN","Wi-Fi на игровой площадке у блоков B и E."]]}];
+  var ANKER_BLOCKS = [{"id":"A","x":25.4,"y":66.7,"title":"Блок A","de":"ZAB · Hausmeister","items":[["Zentrale Ausländerbehörde (ZAB)","Центральное ведомство по делам иностранцев: документы, разрешение на работу, распределение жилья."],["Hausmeister","Комендант / завхоз. Работает пн–пт с 9:00 до 15:00."],["Стенд с письмами — супер важное место","Стенд стоит у нижнего торца блока A со стороны Ahornstraße, между блоками A и B; на нём список фамилий — кому пришло письмо, проверяй каждый день, чтобы не упустить своё."]]},{"id":"B","x":34.1,"y":72.5,"title":"Блок B","de":"Medizin · Security · Registrierung","items":[["Medizinischer Bereich","Медицинский пункт / врач. Очередь долгая — 3–4 часа, закладывай время."],["Sicherheitsdienst (Security)","Охрана."],["Dolmetscher","Переводчики — средний подъезд, нулевой этаж."],["Registrierung","Регистрация."]]},{"id":"C","x":41.4,"y":62.5,"title":"Блок C","de":"BAMF","items":[["Bundesamt für Migration und Flüchtlinge (BAMF)","Федеральное ведомство по миграции и беженцам: процедура Asyl."]]},{"id":"D","x":33.4,"y":57.8,"title":"Блок D","de":"BAMF · Interview","items":[["BAMF — Interview","Если пришло письмо на интервью — приходить именно сюда, в назначенный день, к правому подъезду. Лучше за 15 минут."]]},{"id":"E","x":17.6,"y":54.6,"title":"Блок E","de":"Sozialamt · Gericht · Beratung","items":[["Amt für soziale Angelegenheiten","Ведомство по социальным вопросам (Sozialamt): выплаты, Bustickets (проездные билеты) и карта."],["Verwaltungsgericht","Административный суд."],["Flüchtlings- und Integrationsberatung / Asylverfahrensberatung","Консультация для беженцев и по процедуре Asyl."],["VHS-Kurs für Asyl","Курс VHS для соискателей убежища — там же, где Verfahrensberatung."],["Jugendtreff","Молодёжный клуб."]]},{"id":"F","x":10.3,"y":60,"title":"Блок F","de":"Schule · VHS","items":[["Schule","Школа."],["VHS-Einführungskurs","Вводный курс в Германию от VHS."]]},{"id":"G","x":24.8,"y":17.1,"title":"Блок G","de":"Materialausgabe · Poststelle","items":[["Materialausgabe","Выдача материалов: бытовые вещи для стирки и личной гигиены. С 9:00 до 10:30 и с 14:00 до 15:00."],["Poststelle (Postausgabe)","Почта: письма получать здесь каждый день пн–пт с 11:00 до 12:00."]]},{"id":"K","x":29.5,"y":25,"title":"Блок K","de":"Kleiderkammer","items":[["Kleiderkammer","Гардероб / выдача одежды. Внимание: карточки на одежду и обувь выдают на Materialausgabe в определённые дни — смотри информацию на стенде. Времени дают мало, а очередь зачастую долгая."]]},{"id":"H","x":39.8,"y":13.3,"title":"Блок H","de":"Kantine","items":[["Kantine","Столовая. Завтрак 7:30–9:00, обед 11:00–13:00, ужин 17:30–19:00."]]},{"id":"2","x":36.5,"y":85,"title":"Блок 2","de":"Sprachcafé · Musik · Kinder","items":[["Sprachcafé","Языковое кафе."],["Musikzentrum","Музыкальный центр."],["Eltern-Kind-Gruppe","Группа для родителей с детьми."],["Spielzimmer","Игровая комната."]]},{"id":"bus","x":63.4,"y":57.5,"title":"Bushaltestelle","de":"Остановка автобуса","items":[["Bushaltestelle","Остановка автобуса — за блоком 7, на Buchenstraße (значок H на карте)."],["Автобус 923","Понедельник–пятница. Из ANKER (AEO) в город — 7:28–17:28, в :28 и :58. Из города (ZOB Gericht) в ANKER — 8:00–18:00, в :00 и :30. В субботу и воскресенье автобуса нет. Схема — ниже."]]},{"id":"wlan","x":25.9,"y":59.3,"title":"WLAN","de":"Wi-Fi","items":[["WLAN","Wi-Fi на игровой площадке у блоков B и E."]]}];
 
   var ANKER_MAP_SVG = [
     '<svg xmlns="http://www.w3.org/2000/svg" class="anker-map-svg" viewBox="0 0 1160 1200" role="img" aria-label="План ANKER-Zentrum Bamberg">',
@@ -2341,7 +2562,10 @@
             return '<div class="map-hot"><strong>' + esc(i[0]) + '</strong><span>' + esc(i[1]) + '</span></div>';
           }
           return '<strong class="map-item-title">' + esc(i[0]) + '</strong><span class="map-item-text">' + esc(i[1]) + '</span>';
-        }).join('') + '</div>';
+        }).join('') +
+        (b.id === 'bus' ? '<div class="scheme-stack">' + schemeMountHtml('bus-923') + schemeMountHtml('bamberg-routes') + '</div>' : '') +
+        '</div>';
+      hydrateSchemes(card);
     }
     document.querySelectorAll('[data-block]').forEach(function (el) {
       el.addEventListener('click', function () {
@@ -2599,6 +2823,7 @@
         '</div>' +
       '</form>' +
       '<div id="calc-result" class="result-wrap" aria-live="polite"></div>' +
+      schemeMountHtml('refusal-deadlines') +
       myDatesHtml() +
       '<div class="note note--info"><strong>Как считаем.</strong> День вручения не считается, отсчёт идёт со следующего дня. Срок в неделях заканчивается в тот же день недели, срок в месяцах — в то же число следующего месяца (если такого числа нет — в последний день месяца). Если последний день выпадает на субботу, воскресенье или праздник, срок обычно переносится на следующий рабочий день. Общегерманские праздники учитываются всегда, праздники земли — если она выбрана.</div>' +
       '<p class="hint">Введённая дата, тип срока и земля сохраняются только в этом браузере и никуда не отправляются.</p>' +
@@ -2822,7 +3047,7 @@
   }
 
   function renderAbout() {
-    var v = DATA.version || '1.0.3';
+    var v = DATA.version || '1.1.0';
     function li(items) {
       return '<ul class="plain-list">' + items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul>';
     }
@@ -2871,7 +3096,7 @@
     '</section>';
   }
 
-  /* ---------- 1.0.3: Настройки ---------- */
+  /* ---------- 1.0.0: Настройки ---------- */
 
   function renderSettings() {
     function seg(attr, value, label) {
@@ -2916,7 +3141,7 @@
     syncSettingsUi();
   }
 
-  /* ---------- 1.0.3: Контакты и адреса ANKER ---------- */
+  /* ---------- 1.0.0: Контакты и адреса ANKER ---------- */
 
   function findAnkerItem(blockId, prefix) {
     for (var i = 0; i < ANKER_BLOCKS.length; i++) {
@@ -2994,8 +3219,13 @@
       '<h2 class="contact-section-title">Службы ANKER по блокам</h2>' +
       '<div class="contact-list">' + blockCards + '</div>' +
 
+      '<h2 class="contact-section-title">Блок E: Busticket и Bezahlkarte</h2>' +
+      '<p class="hint">По опыту жителей блока E. Это не официальный порядок — спрашивай на месте.</p>' +
+      '<div class="scheme-stack">' + schemeMountHtml('busticket') + schemeMountHtml('bezahlkarte') + '</div>' +
+
       '<h2 class="contact-section-title">Остановка и транспорт</h2>' +
       '<div class="contact-list">' + busHtml + '</div>' +
+      '<div class="scheme-stack">' + schemeMountHtml('bus-923') + schemeMountHtml('bamberg-routes') + '</div>' +
       '<p class="hint">Личные контакты сотрудников здесь не публикуются.</p>' +
     '</section>';
   }
@@ -3003,8 +3233,10 @@
   /* ---------- Ещё: поделиться и QR ---------- */
 
   function renderMore() {
-    var v = DATA.version || '1.0.3';
+    var v = DATA.version || '1.1.0';
     var favCount = loadFavorites().length;
+    var waHref = WHATSAPP_CHANNEL_URL || '#';
+    var waAttrs = WHATSAPP_CHANNEL_URL ? ' target="_blank" rel="noopener noreferrer"' : ' aria-disabled="true"';
     return '<section class="view more-view">' +
       '<h1 class="view-title">Ещё</h1>' +
       '<div class="more-list">' +
@@ -3027,6 +3259,16 @@
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 20h16M6 20V8.6L12 4l6 4.6V20"/><path d="M9.6 20v-5h4.8v5"/></svg>' +
           '</span>' +
           '<span class="more-card-title">Контакты и адреса</span>' +
+          '<span class="more-chev" aria-hidden="true">›</span>' +
+        '</a>' +
+        '<a class="more-card" id="whatsapp-channel" href="' + esc(waHref) + '"' + waAttrs + '>' +
+          '<span class="more-icon" aria-hidden="true">' +
+            WHATSAPP_SVG +
+          '</span>' +
+          '<span class="more-card-body">' +
+            '<span class="more-card-title">Канал приложения в WhatsApp</span>' +
+            '<span class="more-card-sub">Новости и новые версии</span>' +
+          '</span>' +
           '<span class="more-chev" aria-hidden="true">›</span>' +
         '</a>' +
         '<a class="more-card" href="#/settings">' +
@@ -3091,6 +3333,15 @@
   function initMore() {
     var btn = document.getElementById('share-app');
     var status = document.getElementById('share-status');
+    var wa = document.getElementById('whatsapp-channel');
+    if (wa) {
+      wa.addEventListener('click', function (e) {
+        if (!WHATSAPP_CHANNEL_URL) {
+          e.preventDefault();
+          setShareStatus(status, 'Ссылка на канал скоро появится', false);
+        }
+      });
+    }
     if (!btn) return;
     btn.addEventListener('click', function () {
       function copyLink() {
@@ -3305,6 +3556,7 @@
       document.title = 'Путеводитель по Asyl';
     }
 
+    hydrateSchemes(app);
     fitTopTitle();
     updateBottomNav(route);
     window.scrollTo(0, 0);
@@ -3375,6 +3627,7 @@
     var stateSelect = document.getElementById('calc-state');
     var clearBtn = document.getElementById('calc-clear');
     var resultBox = document.getElementById('calc-result');
+    var schemeMount = document.querySelector('[data-scheme="refusal-deadlines"]');
     if (!form) return;
 
     var saved = loadState();
@@ -3390,7 +3643,18 @@
       });
     }
 
+    function refreshScheme() {
+      var sch = schemeById('refusal-deadlines');
+      if (schemeMount && sch) {
+        fillSchemeMount(schemeMount, sch, {
+          date: dateInput.value,
+          stateId: stateSelect.value || null
+        });
+      }
+    }
+
     function update() {
+      refreshScheme();
       var delivery = parseISODate(dateInput.value);
       var type = null;
       for (var i = 0; i < DATA.calcTypes.length; i++) {
@@ -3415,7 +3679,7 @@
     [dateInput, typeSelect, stateSelect].forEach(function (el) {
       el.addEventListener('change', function () {
         persist();
-        if (parseISODate(dateInput.value)) update();
+        update();
       });
     });
 
@@ -3425,6 +3689,7 @@
       stateSelect.selectedIndex = 0;
       clearState();
       resultBox.innerHTML = '';
+      refreshScheme();
     });
 
     initMyDates();
