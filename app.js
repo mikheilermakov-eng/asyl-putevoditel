@@ -37,6 +37,45 @@
   var MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   var WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 
+  /* Строки интерфейса 1.2.0 — собраны в одном месте, чтобы позже перевести всё разом. */
+  var UI = {
+    offline: 'Нет интернета, работает офлайн',
+    online: 'Есть интернет, приложение обновлено',
+    nearest: 'Ближайший срок',
+    important: 'Важно',
+    today: 'сегодня',
+    tomorrow: 'завтра',
+    noteLabel: 'Заметка',
+    notePlaceholder: 'Например: что принести, куда идти',
+    repeatMonthly: 'Повторять каждый месяц',
+    reminderLabel: 'Напомнить заранее',
+    reminderOptions: { '0': 'В день срока', '1': 'За 1 день', '3': 'За 3 дня', '7': 'За 7 дней' },
+    reminderLabels: { '0': 'в день срока', '1': 'за 1 день', '3': 'за 3 дня', '7': 'за 7 дней' },
+    reminderHint: 'Приложение не присылает push-уведомления. Напомнит баннер при открытии и календарь.',
+    repeatMeta: 'Каждый месяц',
+    reminderPrefix: 'Напоминание: ',
+    done: 'Сделано',
+    skipMonth: 'Пропустить в этом месяце',
+    hideNearest: 'Скрыть до следующего открытия',
+    saving: 'Сохраняю…',
+    saved: 'Сохранено',
+    searchOpen: 'Открыть поиск',
+    searchClose: 'Закрыть поиск',
+    personalResults: 'В моих записях',
+    personalDeadline: 'Срок',
+    personalFavorite: 'Избранное',
+    noLawResults: 'В законах ничего не найдено. Попробуйте другое слово, номер параграфа или тему из списка.',
+    progressLabel: 'Сколько времени прошло до срока',
+    monthOnly: 'Отметить можно только срок этого месяца.',
+    doneStatus: 'Отмечено: сделано в этом месяце.',
+    skipStatus: 'Этот месяц пропущен.',
+    noteSaved: 'Заметка сохранена.',
+    noteSaveError: 'Не удалось сохранить заметку: память браузера недоступна.'
+  };
+
+  var reduceMotionMedia = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function prefersReducedMotion() { return !!(reduceMotionMedia && reduceMotionMedia.matches); }
+
   /* ---------- Вспомогательные функции ---------- */
 
   function esc(s) {
@@ -784,6 +823,9 @@
   function loadFavorites() {
     return readStoredList(FAVORITES_KEY).filter(function (f) {
       return f && typeof f === 'object' && (f.kind === 'norm' || f.kind === 'situation') && typeof f.key === 'string' && f.key;
+    }).map(function (f) {
+      f.note = typeof f.note === 'string' ? f.note.slice(0, 500) : '';
+      return f;
     });
   }
 
@@ -922,6 +964,13 @@
       var removeBtn = '<button type="button" class="fav-remove" data-fav-remove="' + esc(f.key) + '" data-fav-remove-kind="' + esc(f.kind) + '" aria-label="Убрать из избранного">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9.5 7V4.8h5V7M6.8 7l.8 12.2h8.8L17.2 7M10 10.5v5.5M14 10.5v5.5"/></svg>' +
         '<span>Убрать</span></button>';
+      var note = typeof f.note === 'string' ? f.note : '';
+      var noteHtml = itemNoteHtml(note) + noteFieldHtml('data-fav-note="' + esc(f.key) + '" data-fav-note-kind="' + esc(f.kind) + '"', note, 'fav-note-field');
+      function favCard(main, missing) {
+        return '<div class="fav-item' + (missing ? ' fav-item--missing' : '') + '">' +
+          '<div class="fav-main">' + main + '</div>' + noteHtml +
+        '</div>';
+      }
       if (f.kind === 'norm') {
         var idx = findNormIndexByKey(f.key);
         var law = f.law || '';
@@ -936,46 +985,36 @@
           title = n[2] || '';
           summary = summaryOf(idx) || summary;
           var full = enbez + (title ? ' ' + title : '');
-          return '<div class="fav-item">' +
-            '<a class="fav-open" href="#/n/' + idx + '">' +
+          return favCard('<a class="fav-open" href="#/n/' + idx + '">' +
               '<span class="fav-kind">Параграф · ' + esc(law) + '</span>' +
               '<span class="fav-title">' + esc(full) + '</span>' +
               (summary ? '<span class="fav-summary">' + esc(summary) + '</span>' : '') +
-            '</a>' + removeBtn +
-          '</div>';
+            '</a>' + removeBtn, false);
         }
-        return '<div class="fav-item fav-item--missing">' +
-          '<div class="fav-open fav-open--disabled">' +
+        return favCard('<div class="fav-open fav-open--disabled">' +
             '<span class="fav-kind">Параграф · ' + esc(law) + '</span>' +
             '<span class="fav-title">' + esc((enbez + ' ' + title).trim() || 'Параграф') + '</span>' +
             '<span class="fav-summary">Норма не найдена в текущей базе законов. Её можно убрать из избранного.</span>' +
-          '</div>' + removeBtn +
-        '</div>';
+          '</div>' + removeBtn, true);
       }
       var sit = situationsById[f.id];
       if (sit) {
-        return '<div class="fav-item">' +
-          '<a class="fav-open" href="#/s/' + encodeURIComponent(sit.id) + '">' +
+        return favCard('<a class="fav-open" href="#/s/' + encodeURIComponent(sit.id) + '">' +
             '<span class="fav-kind">Ситуация</span>' +
             '<span class="fav-title">' + esc(sit.title) + '</span>' +
             '<span class="fav-summary">' + esc(sit.short) + '</span>' +
-          '</a>' + removeBtn +
-        '</div>';
+          '</a>' + removeBtn, false);
       }
-      return '<div class="fav-item fav-item--missing">' +
-        '<div class="fav-open fav-open--disabled">' +
+      return favCard('<div class="fav-open fav-open--disabled">' +
           '<span class="fav-kind">Ситуация</span>' +
           '<span class="fav-title">' + esc(f.title || 'Ситуация') + '</span>' +
           '<span class="fav-summary">Эта ситуация не найдена в приложении. Её можно убрать из избранного.</span>' +
-        '</div>' + removeBtn +
-      '</div>';
+        '</div>' + removeBtn, true);
     }).join('');
   }
 
-  function initFavorites() {
-    var box = document.getElementById('fav-list');
+  function bindFavoritesList(box, status) {
     if (!box) return;
-    var status = document.getElementById('fav-list-status');
     function draw() {
       box.innerHTML = favoritesListHtml(loadFavorites());
     }
@@ -1003,6 +1042,33 @@
       draw();
       if (status) { status.textContent = 'Удалено из избранного.'; status.classList.remove('is-error'); }
     });
+    box.addEventListener('change', function (e) {
+      var ta = e.target && e.target.closest ? e.target.closest('[data-fav-note]') : null;
+      if (!ta) return;
+      var key = ta.getAttribute('data-fav-note');
+      var kind = ta.getAttribute('data-fav-note-kind');
+      var list = loadFavorites();
+      var entry = null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].kind === kind && list[i].key === key) { entry = list[i]; break; }
+      }
+      if (!entry) return;
+      var note = ta.value.trim().slice(0, 500);
+      entry.note = note;
+      if (!saveFavorites(list)) {
+        if (status) { status.textContent = UI.noteSaveError; status.classList.add('is-error'); }
+        return;
+      }
+      ta.value = note;
+      var item = ta.closest('.fav-item');
+      var noteEl = item ? item.querySelector('.item-note') : null;
+      if (noteEl) noteEl.outerHTML = itemNoteHtml(note);
+      if (status) { status.textContent = UI.noteSaved; status.classList.remove('is-error'); }
+    });
+  }
+
+  function initFavorites() {
+    bindFavoritesList(document.getElementById('fav-list'), document.getElementById('fav-list-status'));
   }
 
   /* ---------- Мои сроки (только localStorage) ---------- */
@@ -1038,6 +1104,122 @@
     return '';
   }
 
+  function monthKeyOf(dt) {
+    return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1);
+  }
+
+  function sanitizeMonthList(raw) {
+    if (Object.prototype.toString.call(raw) !== '[object Array]') return [];
+    var seen = {}, out = [];
+    for (var i = 0; i < raw.length && out.length < 240; i++) {
+      var s = String(raw[i] || '');
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(s) && !seen[s]) { seen[s] = true; out.push(s); }
+    }
+    return out;
+  }
+
+  function monthDay(year, monthIndex, day) {
+    var lastDay = new Date(year, monthIndex + 1, 0).getDate();
+    return new Date(year, monthIndex, Math.min(day, lastDay));
+  }
+
+  /* Одно активное повторение в месяц: день 31 в коротком месяце становится последним днём. */
+  function recurringOccurrence(item, today) {
+    var anchor = parseISODate(item.date);
+    if (!anchor) return null;
+    var y = today.getFullYear(), m = today.getMonth();
+    var anchorIdx = anchor.getFullYear() * 12 + anchor.getMonth();
+    var curIdx = y * 12 + m;
+    if (anchorIdx > curIdx) {
+      return { date: anchor, monthKey: monthKeyOf(anchor), isCurrentMonth: false };
+    }
+    var curKey = monthKeyOf(new Date(y, m, 1));
+    var done = (item.doneMonths || []).indexOf(curKey) >= 0;
+    var skipped = (item.skippedMonths || []).indexOf(curKey) >= 0;
+    if (!done && !skipped) {
+      return { date: monthDay(y, m, anchor.getDate()), monthKey: curKey, isCurrentMonth: true };
+    }
+    return { date: monthDay(y, m + 1, anchor.getDate()), monthKey: monthKeyOf(new Date(y, m + 1, 1)), isCurrentMonth: false };
+  }
+
+  function reminderText(days) {
+    return UI.reminderLabels[String(days)] || UI.reminderLabels['1'];
+  }
+
+  function reminderOptionsHtml(selected) {
+    return [0, 1, 3, 7].map(function (d) {
+      return '<option value="' + d + '"' + (d === selected ? ' selected' : '') + '>' + esc(UI.reminderOptions[String(d)]) + '</option>';
+    }).join('');
+  }
+
+  function noteIconSvg() {
+    return '<svg class="note-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 4.5h13v15h-13z"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>';
+  }
+
+  function itemNoteHtml(note) {
+    return '<p class="item-note"' + (note ? '' : ' hidden') + '>' + noteIconSvg() + '<span>' + esc(note || '') + '</span></p>';
+  }
+
+  function noteFieldHtml(attrs, note, extraClass) {
+    return '<label class="note-field' + (extraClass ? ' ' + extraClass : '') + '">' +
+      '<span class="note-field-label">' + esc(UI.noteLabel) + '</span>' +
+      '<textarea class="note-input" rows="2" maxlength="500" placeholder="' + esc(UI.notePlaceholder) + '" ' + attrs + '>' + esc(note || '') + '</textarea>' +
+    '</label>';
+  }
+
+  var SAVE_CHECK_SVG = '<svg class="save-check" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M4 12.5 10 18 20 6" pathLength="24" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function saveBtnInnerHtml(label) {
+    return '<span class="save-ring" aria-hidden="true"></span>' + SAVE_CHECK_SVG + '<span class="save-label">' + esc(label) + '</span>';
+  }
+
+  function setSaveLabel(btn, text) {
+    var el = btn && btn.querySelector ? btn.querySelector('.save-label') : null;
+    if (el) el.textContent = text;
+  }
+
+  function beginSave(btn) {
+    if (!btn) return true;
+    if (btn.dataset.busy === '1') return false;
+    btn.dataset.busy = '1';
+    btn.disabled = true;
+    btn.classList.remove('is-done');
+    btn.classList.add('is-saving');
+    setSaveLabel(btn, UI.saving);
+    return true;
+  }
+
+  function finishSave(btn, ok, doneLabel, resetLabel, onDone) {
+    if (!btn) { if (ok && onDone) onDone(); return; }
+    if (!ok) {
+      btn.classList.remove('is-saving', 'is-done');
+      btn.disabled = false;
+      btn.dataset.busy = '';
+      setSaveLabel(btn, btn.dataset.saveLabel || resetLabel || '');
+      return;
+    }
+    var wait = prefersReducedMotion() ? 0 : 420;
+    var draw = prefersReducedMotion() ? 0 : 260;
+    window.setTimeout(function () {
+      btn.classList.remove('is-saving');
+      btn.classList.add('is-done');
+      window.setTimeout(function () {
+        setSaveLabel(btn, doneLabel);
+        if (onDone) onDone();
+        if (resetLabel) {
+          window.setTimeout(function () {
+            btn.classList.remove('is-done');
+            btn.disabled = false;
+            btn.dataset.busy = '';
+            setSaveLabel(btn, resetLabel);
+          }, 1600);
+        } else {
+          btn.dataset.busy = '';
+        }
+      }, draw);
+    }, wait);
+  }
+
   function sanitizeDeadline(raw) {
     if (!raw || typeof raw !== 'object') return null;
     if (!parseISODate(raw.date)) return null;
@@ -1048,6 +1230,9 @@
     }
     if (!known) return null;
     var state = typeof raw.state === 'string' && stateDisplayName(raw.state) ? raw.state : null;
+    var repeat = raw.repeat === true && (type === 'custom' || type === 'doc');
+    var reminder = parseInt(raw.reminderDays, 10);
+    if (reminder !== 0 && reminder !== 1 && reminder !== 3 && reminder !== 7) reminder = 1;
     var item = {
       id: String(raw.id || ('dl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7))),
       type: type,
@@ -1055,8 +1240,17 @@
       date: raw.date,
       days: type === 'letter' ? parseInt(raw.days, 10) : null,
       state: state,
-      createdAt: +raw.createdAt || 0
+      createdAt: +raw.createdAt || 0,
+      repeat: repeat,
+      reminderDays: reminder,
+      note: typeof raw.note === 'string' ? raw.note.trim().slice(0, 500) : '',
+      doneMonths: [],
+      skippedMonths: []
     };
+    if (repeat) {
+      item.doneMonths = sanitizeMonthList(raw.doneMonths);
+      item.skippedMonths = sanitizeMonthList(raw.skippedMonths);
+    }
     if (type === 'letter' && !(item.days >= 1 && item.days <= 3650)) return null;
     if (type === 'custom' && !item.title.trim()) return null;
     return item;
@@ -1085,11 +1279,17 @@
   }
 
   function deadlineInfo(item) {
-    var base = parseISODate(item.date);
-    if (!base) return null;
+    var anchor = parseISODate(item.date);
+    if (!anchor) return null;
+    var today = startOfToday();
+    var occ = item.repeat ? recurringOccurrence(item, today) : null;
+    var base = occ ? occ.date : anchor;
     var state = item.state || null;
     var stateText = state ? (' Земля: ' + stateDisplayName(state) + '.') : '';
-    var info = { item: item, title: '', primary: base, label: 'Дедлайн', meta: '', secondary: [], events: [], note: '' };
+    var info = {
+      item: item, title: '', primary: base, label: 'Дедлайн', meta: '', secondary: [], events: [], note: '',
+      recurring: !!occ, occurrence: occ, periodStart: base
+    };
 
     if (item.type === 'interview') {
       info.title = 'Интервью в BAMF';
@@ -1157,7 +1357,33 @@
         description: 'Своё событие из приложения «Путеводитель по Asyl».'
       });
     }
+    var createdDay = null;
+    if (item.createdAt) {
+      var cd = new Date(item.createdAt);
+      createdDay = new Date(cd.getFullYear(), cd.getMonth(), cd.getDate());
+    }
+    var periodStart;
+    if (occ) {
+      periodStart = monthDay(base.getFullYear(), base.getMonth() - 1, anchor.getDate());
+      if (createdDay && createdDay.getTime() > periodStart.getTime()) periodStart = createdDay;
+    } else {
+      periodStart = createdDay || info.primary;
+    }
+    if (periodStart.getTime() > info.primary.getTime()) periodStart = info.primary;
+    info.periodStart = periodStart;
     return info;
+  }
+
+  function deadlineProgressPct(info) {
+    var start = info.periodStart || info.primary;
+    var end = info.primary;
+    var today = startOfToday();
+    var total = end.getTime() - start.getTime();
+    if (total <= 0) return today.getTime() >= end.getTime() ? 100 : 0;
+    var p = (today.getTime() - start.getTime()) / total;
+    if (p < 0) p = 0;
+    if (p > 1) p = 1;
+    return Math.round(p * 100);
   }
 
   function sortedDeadlineInfos(list) {
@@ -1186,12 +1412,41 @@
     return '<span class="dl-badge dl-badge--' + st.cls + (small ? ' dl-badge--small' : '') + '">' + esc(st.text) + '</span>';
   }
 
+  function nearestCardHtml(info, opts) {
+    if (!info) return '';
+    opts = opts || {};
+    var diff = Math.round((info.primary.getTime() - startOfToday().getTime()) / 86400000);
+    var countdown = diff === 0 ? UI.today : (diff === 1 ? UI.tomorrow : pluralDays(diff));
+    var noteText = (info.item && info.item.note) ? info.item.note : (info.note || '');
+    var pct = deadlineProgressPct(info);
+    var card = '<a class="nearest-card" href="#/calc">' +
+      '<span class="nearest-top">' +
+        '<span class="nearest-kicker"><span class="nearest-bar" aria-hidden="true"></span><span>' + esc(UI.nearest) + '</span></span>' +
+        (diff >= 0 && diff <= 7 ? '<span class="nearest-pill">' + esc(UI.important) + '</span>' : '') +
+      '</span>' +
+      '<span class="nearest-count">' + esc(countdown) + '</span>' +
+      '<span class="nearest-title">' + esc(info.title) + '</span>' +
+      (noteText ? '<span class="nearest-note">' + noteIconSvg() + '<span>' + esc(noteText) + '</span></span>' : '') +
+      '<span class="nearest-progress" role="progressbar" aria-label="' + esc(UI.progressLabel) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span class="nearest-fill" style="width:' + pct + '%"></span></span>' +
+    '</a>';
+    if (!opts.home) return card;
+    return '<div class="home-nearest" id="home-nearest">' + card +
+      '<button type="button" class="nearest-hide" data-nearest-hide="1">' + esc(UI.hideNearest) + '</button>' +
+    '</div>';
+  }
+
+  function myDatesNearestHtml() {
+    var nearest = nearestUpcomingDeadline();
+    return nearest ? nearestCardHtml(nearest, {}) : '';
+  }
+
   function deadlinesListHtml(list) {
     var infos = sortedDeadlineInfos(list);
     if (!infos.length) {
       return '<p class="dl-empty">Пока нет сохранённых сроков. Добавьте событие выше — приложение посчитает дедлайн и покажет, сколько дней осталось.</p>';
     }
     return infos.map(function (info) {
+      var item = info.item;
       var st = deadlineStatus(info.primary);
       var cardCls = 'dl-card' + (st.cls === 'over' ? ' dl-card--over' : ((st.cls === 'soon' || st.cls === 'today') ? ' dl-card--soon' : ''));
       var dates = '<div class="dl-date-row"><span class="dl-date-label">' + esc(info.label) + '</span>' +
@@ -1200,15 +1455,24 @@
         dates += '<div class="dl-date-row dl-date-row--secondary"><span class="dl-date-label">' + esc(sec.label) + '</span>' +
           '<span class="dl-date-val">' + esc(fmtLong(sec.date)) + '</span>' + deadlineBadgeHtml(sec.date, true) + '</div>';
       });
-      return '<article class="' + cardCls + '">' +
+      var metaBits = [];
+      if (item.repeat) metaBits.push(UI.repeatMeta);
+      metaBits.push(UI.reminderPrefix + reminderText(item.reminderDays));
+      var actions = '<button type="button" class="btn btn--ghost btn--small dl-btn" data-dl-export="' + esc(item.id) + '">В календарь</button>';
+      if (info.recurring && info.occurrence && info.occurrence.isCurrentMonth) {
+        actions += '<button type="button" class="btn btn--primary btn--small dl-btn dl-btn--done" data-dl-done="' + esc(item.id) + '">' + esc(UI.done) + '</button>' +
+          '<button type="button" class="btn btn--ghost btn--small dl-btn dl-btn--skip" data-dl-skip="' + esc(item.id) + '">' + esc(UI.skipMonth) + '</button>';
+      }
+      actions += '<button type="button" class="btn btn--ghost btn--small dl-btn dl-btn--remove" data-dl-delete="' + esc(item.id) + '" aria-label="Удалить срок: ' + esc(info.title) + '">Удалить</button>';
+      return '<article class="' + cardCls + '" data-dl-id="' + esc(item.id) + '">' +
         '<h4 class="dl-card-title">' + esc(info.title) + '</h4>' +
         (info.meta ? '<p class="dl-meta">' + esc(info.meta) + '</p>' : '') +
+        '<p class="dl-meta dl-meta--repeat">' + esc(metaBits.join(' · ')) + '</p>' +
         '<div class="dl-dates">' + dates + '</div>' +
         (info.note ? '<p class="dl-note">' + esc(info.note) + '</p>' : '') +
-        '<div class="dl-card-actions">' +
-          '<button type="button" class="btn btn--ghost btn--small dl-btn" data-dl-export="' + esc(info.item.id) + '">В календарь</button>' +
-          '<button type="button" class="btn btn--ghost btn--small dl-btn dl-btn--remove" data-dl-delete="' + esc(info.item.id) + '" aria-label="Удалить срок: ' + esc(info.title) + '">Удалить</button>' +
-        '</div>' +
+        itemNoteHtml(item.note) +
+        noteFieldHtml('data-dl-note="' + esc(item.id) + '"', item.note, 'dl-note-field') +
+        '<div class="dl-card-actions">' + actions + '</div>' +
       '</article>';
     }).join('');
   }
@@ -1223,6 +1487,7 @@
     }).join('');
     return '<section class="block my-dates" id="my-dates" aria-labelledby="my-dates-title">' +
       '<h2 class="block-title" id="my-dates-title">Мои даты</h2>' +
+      '<div id="nearest-slot">' + myDatesNearestHtml() + '</div>' +
       '<p class="hint my-dates-lead">Добавьте событие — посчитаем дедлайн и покажем, сколько дней осталось. Всё хранится только на этом устройстве.</p>' +
       '<form id="dl-form" class="form dl-form" novalidate>' +
         '<label class="field">' +
@@ -1247,7 +1512,17 @@
           '<select id="dl-state" class="input">' + stateOptions + '</select>' +
           '<span class="field-hint">Необязательно. Если не знаете — оставьте «Не знаю».</span>' +
         '</label>' +
-        '<button type="submit" class="btn btn--primary">Добавить срок</button>' +
+        '<div class="field switch-field" id="dl-repeat-field" hidden>' +
+          '<span class="field-label" id="dl-repeat-label">' + esc(UI.repeatMonthly) + '</span>' +
+          '<button type="button" class="switch" id="dl-repeat" role="switch" aria-checked="false" aria-labelledby="dl-repeat-label"><span class="switch-knob"></span></button>' +
+        '</div>' +
+        '<label class="field">' +
+          '<span class="field-label">' + esc(UI.reminderLabel) + '</span>' +
+          '<select id="dl-reminder" class="input">' + reminderOptionsHtml(1) + '</select>' +
+          '<span class="field-hint">' + esc(UI.reminderHint) + '</span>' +
+        '</label>' +
+        noteFieldHtml('id="dl-note"', '', 'dl-note-field') +
+        '<button type="submit" class="btn btn--primary save-btn" id="dl-submit">' + saveBtnInnerHtml('Добавить срок') + '</button>' +
       '</form>' +
       '<p id="dl-form-status" class="hint dl-form-status" role="status" aria-live="polite"></p>' +
       '<div class="dl-list-head">' +
@@ -1411,8 +1686,15 @@
     var titleLabel = document.getElementById('dl-title-label');
     var stateField = document.getElementById('dl-state-field');
     var stateSel = document.getElementById('dl-state');
+    var repeatField = document.getElementById('dl-repeat-field');
+    var repeatBtn = document.getElementById('dl-repeat');
+    var reminderSel = document.getElementById('dl-reminder');
+    var noteInput = document.getElementById('dl-note');
+    var submitBtn = document.getElementById('dl-submit');
     var listBox = document.getElementById('dl-list');
+    var nearestSlot = document.getElementById('nearest-slot');
     var allBtn = document.getElementById('dl-export-all');
+    var repeatOn = false;
 
     var DATE_LABELS = {
       interview: 'Дата интервью',
@@ -1422,11 +1704,19 @@
       custom: 'Дата события'
     };
 
+    function syncRepeat() {
+      if (!repeatBtn) return;
+      repeatBtn.setAttribute('aria-checked', repeatOn ? 'true' : 'false');
+    }
+
     function syncFields() {
       var t = typeSel.value;
+      var canRepeat = t === 'custom' || t === 'doc';
       daysField.hidden = t !== 'letter';
-      titleField.hidden = !(t === 'custom' || t === 'doc');
+      titleField.hidden = !canRepeat;
       stateField.hidden = !(t === 'refusal' || t === 'letter');
+      repeatField.hidden = !canRepeat;
+      if (!canRepeat && repeatOn) { repeatOn = false; syncRepeat(); }
       dateLabel.textContent = DATE_LABELS[t] || 'Дата';
       if (t === 'custom') {
         titleLabel.textContent = 'Название события';
@@ -1440,10 +1730,21 @@
     function refresh() {
       var list = loadDeadlines();
       listBox.innerHTML = deadlinesListHtml(list);
+      if (nearestSlot) nearestSlot.innerHTML = myDatesNearestHtml();
       if (allBtn) allBtn.hidden = list.length === 0;
     }
 
+    if (repeatBtn) {
+      repeatBtn.addEventListener('click', function () {
+        repeatOn = !repeatOn;
+        syncRepeat();
+        repeatBtn.classList.add('is-press');
+        window.setTimeout(function () { repeatBtn.classList.remove('is-press'); }, prefersReducedMotion() ? 0 : 120);
+      });
+    }
+
     syncFields();
+    syncRepeat();
     refresh();
 
     typeSel.addEventListener('change', function () {
@@ -1453,6 +1754,7 @@
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (submitBtn && submitBtn.dataset.busy === '1') return;
       var type = typeSel.value;
       if (!parseISODate(dateInput.value)) {
         setDlStatus('dl-form-status', 'Сначала выберите дату.', true);
@@ -1466,7 +1768,12 @@
         date: dateInput.value,
         days: null,
         state: null,
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        repeat: false,
+        reminderDays: 1,
+        note: '',
+        doneMonths: [],
+        skippedMonths: []
       };
       if (type === 'letter') {
         var rawDays = String(daysInput.value).trim();
@@ -1492,6 +1799,10 @@
       if (type === 'refusal' || type === 'letter') {
         item.state = stateSel.value || null;
       }
+      item.repeat = repeatOn && (type === 'custom' || type === 'doc');
+      var reminder = parseInt(reminderSel ? reminderSel.value : '1', 10);
+      item.reminderDays = (reminder === 0 || reminder === 1 || reminder === 3 || reminder === 7) ? reminder : 1;
+      item.note = noteInput ? noteInput.value.trim().slice(0, 500) : '';
       var info = deadlineInfo(item);
       if (!info) {
         setDlStatus('dl-form-status', 'Не удалось посчитать срок. Проверьте данные.', true);
@@ -1499,16 +1810,23 @@
       }
       var list = loadDeadlines();
       list.push(item);
-      if (!saveDeadlines(list)) {
+      if (!beginSave(submitBtn)) return;
+      var ok = saveDeadlines(list);
+      if (!ok) {
+        finishSave(submitBtn, false, '', 'Добавить срок');
         setDlStatus('dl-form-status', 'Не удалось сохранить: память браузера недоступна.', true);
         return;
       }
-      refresh();
       var st = deadlineStatus(info.primary);
-      setDlStatus('dl-form-status', 'Добавлено: ' + info.title + ' — ' + fmtLong(info.primary) + ' (' + st.text + ').', false);
-      setDlStatus('dl-status', '', false);
+      var doneMsg = 'Добавлено: ' + info.title + ' — ' + fmtLong(info.primary) + ' (' + st.text + ').';
       dateInput.value = '';
       titleInput.value = '';
+      if (noteInput) noteInput.value = '';
+      refresh();
+      setDlStatus('dl-status', '', false);
+      finishSave(submitBtn, true, UI.saved, 'Добавить срок', function () {
+        setDlStatus('dl-form-status', doneMsg, false);
+      });
     });
 
     listBox.addEventListener('click', function (e) {
@@ -1526,6 +1844,35 @@
         setDlStatus('dl-status', 'Срок удалён.', false);
         return;
       }
+      var doneBtn = target.closest('[data-dl-done]');
+      var skipBtn = target.closest('[data-dl-skip]');
+      if (doneBtn || skipBtn) {
+        var markId = (doneBtn || skipBtn).getAttribute(doneBtn ? 'data-dl-done' : 'data-dl-skip');
+        var markList = loadDeadlines();
+        var markItem = null;
+        for (var mi = 0; mi < markList.length; mi++) {
+          if (markList[mi].id === markId) { markItem = markList[mi]; break; }
+        }
+        if (!markItem || !markItem.repeat) return;
+        var occ = recurringOccurrence(markItem, startOfToday());
+        if (!occ || !occ.isCurrentMonth) {
+          setDlStatus('dl-status', UI.monthOnly, true);
+          return;
+        }
+        var key = occ.monthKey;
+        var isDone = !!doneBtn;
+        markItem.doneMonths = (markItem.doneMonths || []).filter(function (k) { return k !== key; });
+        markItem.skippedMonths = (markItem.skippedMonths || []).filter(function (k) { return k !== key; });
+        if (isDone) markItem.doneMonths.push(key);
+        else markItem.skippedMonths.push(key);
+        if (!saveDeadlines(markList)) {
+          setDlStatus('dl-status', 'Не удалось сохранить: память браузера недоступна.', true);
+          return;
+        }
+        refresh();
+        setDlStatus('dl-status', isDone ? UI.doneStatus : UI.skipStatus, false);
+        return;
+      }
       var exp = target.closest('[data-dl-export]');
       if (exp) {
         var expId = exp.getAttribute('data-dl-export');
@@ -1537,8 +1884,27 @@
         if (!item) return;
         var info = deadlineInfo(item);
         if (!info || !info.events.length) return;
-        exportIcsFile('asyl-srok-' + item.date + '.ics', info.events);
+        exportIcsFile('asyl-srok-' + (item.repeat ? ymd(info.primary) : item.date) + '.ics', info.events);
       }
+    });
+
+    listBox.addEventListener('change', function (e) {
+      var ta = e.target && e.target.closest ? e.target.closest('[data-dl-note]') : null;
+      if (!ta) return;
+      var id = ta.getAttribute('data-dl-note');
+      var list = loadDeadlines();
+      var found = null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === id) { found = list[i]; break; }
+      }
+      if (!found) return;
+      found.note = ta.value.trim().slice(0, 500);
+      if (!saveDeadlines(list)) {
+        setDlStatus('dl-status', UI.noteSaveError, true);
+        return;
+      }
+      refresh();
+      setDlStatus('dl-status', UI.noteSaved, false);
     });
 
     if (allBtn) {
@@ -1579,35 +1945,102 @@
     '</a>';
   }
 
+  var homeStaggerPlayed = false;
+  var nearestHidden = false;
+  var homeTab = 'situations';
+
+  function cloudTileHtml(s, groupTitle, index, extraClass) {
+    var tileTitle = s.id === 'dublin' ? 'Дублин' : s.title;
+    var tileHint = s.id === 'dublin' ? 'Какая сторона рассматривает заявление' : s.short;
+    return '<a class="cloud-tile' + (extraClass ? ' ' + extraClass : '') + '" href="#/s/' + encodeURIComponent(s.id) + '" style="--i:' + index + '">' +
+      '<span class="cloud-top">' +
+        '<span class="cloud-ico" aria-hidden="true">' + s.icon + '</span>' +
+
+      '</span>' +
+      (extraClass.indexOf('cloud-tile--wide') >= 0 ? '<span class="cloud-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 17 17 7M9 7h8v8"/></svg></span>' : '') +
+      '<span class="cloud-body">' +
+        '<span class="cloud-big">' + esc(tileTitle) + '</span>' +
+        '<span class="cloud-hint">' + esc(tileHint) + '</span>' +
+      '</span>' +
+    '</a>';
+  }
+
+  function initHomeTiles() {
+    var lists = app.querySelectorAll('.cloud-tiles.is-stagger');
+    if (lists.length) {
+      homeStaggerPlayed = true;
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+          Array.prototype.forEach.call(lists, function (el) { el.classList.add('is-play'); });
+        });
+      });
+    }
+    var tabs = app.querySelectorAll('[data-home-tab]');
+    var panels = app.querySelectorAll('[data-home-panel]');
+    var favInited = false;
+    function activateTab(id) {
+      homeTab = id;
+      Array.prototype.forEach.call(tabs, function (btn) {
+        var active = btn.getAttribute('data-home-tab') === id;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.classList.toggle('is-active', active);
+      });
+      Array.prototype.forEach.call(panels, function (panel) {
+        var active = panel.getAttribute('data-home-panel') === id;
+        panel.hidden = !active;
+      });
+      if (id === 'favorites' && !favInited) {
+        favInited = true;
+        bindFavoritesList(document.getElementById('home-fav-list'), document.getElementById('home-fav-status'));
+      }
+    }
+    Array.prototype.forEach.call(tabs, function (btn) {
+      btn.addEventListener('click', function () {
+        activateTab(btn.getAttribute('data-home-tab'));
+      });
+    });
+    if (homeTab === 'favorites') {
+      favInited = true;
+      bindFavoritesList(document.getElementById('home-fav-list'), document.getElementById('home-fav-status'));
+    }
+  }
+
   function renderHome() {
+    var reduced = prefersReducedMotion();
+    if (reduced) homeStaggerPlayed = true;
+    var tileIndex = 0;
     var groups = HOME_GROUPS.map(function (g) {
-      var items = g.ids.map(function (id) { return situationsById[id]; })
-        .filter(function (s) { return !!s; })
-        .map(situationTile)
-        .join('');
+      var list = g.ids.map(function (id) { return situationsById[id]; }).filter(function (s) { return !!s; });
+      var wideIdx = g.id === 'urgent' ? 0 : -1;
+      var remainder = list.length - (wideIdx >= 0 && list.length ? 1 : 0);
+      var items = list.map(function (s, idx) {
+        var mods = [];
+        if (idx === wideIdx) mods.push('cloud-tile--wide');
+        else if (s.id === 'refusal') mods.push('cloud-tile--warm');
+        return cloudTileHtml(s, g.title, tileIndex++, mods.join(' '));
+      }).join('');
+      var navCls = 'cloud-tiles' + (homeStaggerPlayed ? ' is-shown' : ' is-stagger');
       return '<section class="home-group" aria-labelledby="group-' + g.id + '">' +
         '<h2 class="group-title' + (g.id === 'urgent' ? ' group-title--urgent' : '') + '" id="group-' + g.id + '">' + esc(g.title) + '</h2>' +
-        '<nav class="tiles" aria-label="' + esc(g.title) + '">' + items + '</nav>' +
+        '<nav class="' + navCls + '" aria-label="' + esc(g.title) + '">' + items + '</nav>' +
       '</section>';
     }).join('');
 
     var nearest = nearestUpcomingDeadline();
-    var nearestHtml = '';
-    if (nearest) {
-      var nst = deadlineStatus(nearest.primary);
-      var nearCls = 'home-deadline' + ((nst.cls === 'soon' || nst.cls === 'today') ? ' home-deadline--soon' : '');
-      nearestHtml = '<a class="' + nearCls + '" href="#/calc">' +
-        '<span class="home-deadline-icon" aria-hidden="true">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3.5" y="5.5" width="17" height="15" rx="3.2"/><path d="M3.5 10.2h17M8 3.5v4M16 3.5v4"/></svg>' +
-        '</span>' +
-        '<span class="home-deadline-body">' +
-          '<span class="home-deadline-label">Ближайший срок</span>' +
-          '<span class="home-deadline-title">' + esc(nearest.title) + '</span>' +
-          '<span class="home-deadline-status">' + esc(nst.text) + ' · ' + esc(fmtLong(nearest.primary)) + '</span>' +
-        '</span>' +
-        '<span class="tile-chev" aria-hidden="true">›</span>' +
-      '</a>';
-    }
+    var nearestHtml = nearest && !nearestHidden ? nearestCardHtml(nearest, { home: true }) : '';
+    var deadlinesTabBody = (nearest
+      ? nearestCardHtml(nearest, {})
+      : '<p class="dl-empty">Пока нет ближайших сроков. Добавьте событие в разделе «Мои сроки».</p>') +
+      '<div class="home-cat-actions"><a class="btn btn--primary home-cat-link" href="#/calc">Мои сроки</a></div>';
+
+    var pills = [
+      { id: 'situations', label: 'Ситуации', panel: 'home-panel-situations' },
+      { id: 'deadlines', label: 'Сроки', panel: 'home-panel-deadlines' },
+      { id: 'favorites', label: 'Избранное', panel: 'home-panel-favorites' }
+    ].map(function (t) {
+      var active = homeTab === t.id;
+      return '<button type="button" class="home-pill' + (active ? ' is-active' : '') + '" role="tab" id="home-tab-' + t.id + '" data-home-tab="' + t.id + '" aria-selected="' + (active ? 'true' : 'false') + '" aria-controls="' + t.panel + '">' + esc(t.label) + '</button>';
+    }).join('');
 
     return '<section class="view">' +
       '<h1 class="view-title">Что случилось?</h1>' +
@@ -1621,8 +2054,18 @@
         '</span>' +
         '<span class="wizard-cta-chev" aria-hidden="true">›</span>' +
       '</a>' +
-      nearestHtml +
-      groups +
+      '<div class="home-pills" role="tablist" aria-label="Разделы главной">' + pills + '</div>' +
+      '<div class="home-panel" id="home-panel-situations" role="tabpanel" aria-labelledby="home-tab-situations" data-home-panel="situations"' + (homeTab === 'situations' ? '' : ' hidden') + '>' +
+        nearestHtml +
+        groups +
+      '</div>' +
+      '<div class="home-panel" id="home-panel-deadlines" role="tabpanel" aria-labelledby="home-tab-deadlines" data-home-panel="deadlines"' + (homeTab === 'deadlines' ? '' : ' hidden') + '>' +
+        deadlinesTabBody +
+      '</div>' +
+      '<div class="home-panel" id="home-panel-favorites" role="tabpanel" aria-labelledby="home-tab-favorites" data-home-panel="favorites"' + (homeTab === 'favorites' ? '' : ' hidden') + '>' +
+        '<div id="home-fav-list" class="fav-list"></div>' +
+        '<p id="home-fav-status" class="hint fav-list-status" role="status" aria-live="polite"></p>' +
+      '</div>' +
       '<p class="hint center">Работает офлайн · Без регистрации · Данные не отправляются на сервер</p>' +
     '</section>';
   }
@@ -1637,8 +2080,46 @@
         '<span class="fold-label fold-label--show">Показать подробнее</span>' +
         '<span class="fold-label fold-label--hide">Свернуть</span>' +
       '</summary>' +
-      '<div class="fold-body">' + inner + '</div>' +
+      '<div class="fold-body"><div class="fold-inner">' + inner + '</div></div>' +
     '</details>';
+  }
+
+  function toggleFold(fold) {
+    if (!fold) return;
+    if (fold._foldTimer) { clearTimeout(fold._foldTimer); fold._foldTimer = null; }
+    var reduced = prefersReducedMotion();
+    var isOpen = fold.classList.contains('is-open') || fold.classList.contains('is-opening');
+    if (!isOpen) {
+      fold.classList.remove('is-closing');
+      fold.classList.add('is-opening');
+      fold.open = true;
+      if (reduced) {
+        fold.classList.remove('is-opening');
+        fold.classList.add('is-open');
+        return;
+      }
+      void fold.offsetWidth;
+      window.requestAnimationFrame(function () {
+        if (!fold.classList.contains('is-opening') || fold.classList.contains('is-closing')) return;
+        fold.classList.remove('is-opening');
+        fold.classList.add('is-open');
+      });
+    } else {
+      fold.classList.remove('is-open', 'is-opening');
+      if (reduced) {
+        fold.open = false;
+        fold.classList.remove('is-closing');
+        return;
+      }
+      fold.classList.add('is-closing');
+      fold._foldTimer = window.setTimeout(function () {
+        fold._foldTimer = null;
+        if (!fold.classList.contains('is-open') && !fold.classList.contains('is-opening')) {
+          fold.open = false;
+          fold.classList.remove('is-closing');
+        }
+      }, 330);
+    }
   }
 
   /* ---------- 1.1.0: Схемы (обычный DOM + inline SVG, текст через textContent) ---------- */
@@ -2079,7 +2560,7 @@
       '<span class="field-hint">По умолчанию выбрана Бавария. Если ваша земля другая — смените, даты пересчитаются.</span>' +
     '</label>';
     dl += '<div class="wizard-actions">' +
-      '<button type="button" class="btn btn--primary" data-wizard-save="refusal" data-wizard-date="' + esc(dateStr) + '">Добавить в мои сроки</button>' +
+      '<button type="button" class="btn btn--primary save-btn" data-wizard-save="refusal" data-wizard-date="' + esc(dateStr) + '">' + saveBtnInnerHtml('Добавить в мои сроки') + '</button>' +
       '<button type="button" class="btn btn--ghost" data-wizard-ics="refusal" data-wizard-date="' + esc(dateStr) + '">В календарь</button>' +
     '</div>';
     dl += '<p id="wizard-status" class="hint" role="status" aria-live="polite"></p>';
@@ -2108,7 +2589,7 @@
           '<span class="field-hint">Дата и время указаны в приглашении. Добавим её в «Мои сроки» и в календарь.</span>' +
         '</label>' +
         '<div class="wizard-actions">' +
-          '<button type="button" class="btn btn--primary" data-wizard-save="interview">Добавить в мои сроки</button>' +
+          '<button type="button" class="btn btn--primary save-btn" data-wizard-save="interview">' + saveBtnInnerHtml('Добавить в мои сроки') + '</button>' +
           '<button type="button" class="btn btn--ghost" data-wizard-ics="interview">В календарь</button>' +
         '</div>' +
         '<p id="wizard-status" class="hint" role="status" aria-live="polite"></p>' +
@@ -2131,7 +2612,7 @@
           '<span class="field-hint">Необязательно. Если не знаете — оставьте Баварию.</span>' +
         '</label>' +
         '<div class="wizard-actions">' +
-          '<button type="button" class="btn btn--primary" data-wizard-save="letter">Добавить в мои сроки</button>' +
+          '<button type="button" class="btn btn--primary save-btn" data-wizard-save="letter">' + saveBtnInnerHtml('Добавить в мои сроки') + '</button>' +
           '<button type="button" class="btn btn--ghost" data-wizard-ics="letter">В календарь</button>' +
         '</div>' +
         '<p id="wizard-status" class="hint" role="status" aria-live="polite"></p>' +
@@ -2247,7 +2728,12 @@
       date: v.date,
       days: type === 'letter' ? v.days : null,
       state: v.state,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      repeat: false,
+      reminderDays: 1,
+      note: '',
+      doneMonths: [],
+      skippedMonths: []
     };
     var info = deadlineInfo(item);
     if (!info) return { error: 'Не удалось посчитать срок. Проверьте данные.' };
@@ -2257,13 +2743,21 @@
   function handleWizardSave(type, btn) {
     var built = buildWizardItem(type);
     if (built.error) { setWizardStatus(built.error, true); return; }
+    if (btn && btn.dataset.busy === '1') return;
     var list = loadDeadlines();
     list.push(built.item);
-    if (!saveDeadlines(list)) { setWizardStatus('Не удалось сохранить: память браузера недоступна.', true); return; }
+    if (!beginSave(btn)) return;
+    var ok = saveDeadlines(list);
+    if (!ok) {
+      finishSave(btn, false, '', 'Добавить в мои сроки');
+      setWizardStatus('Не удалось сохранить: память браузера недоступна.', true);
+      return;
+    }
     var info = built.info;
     var st = deadlineStatus(info.primary);
-    if (btn) { btn.disabled = true; btn.textContent = 'Добавлено в мои сроки'; }
-    setWizardStatus('Добавлено: ' + info.title + ' — ' + fmtLong(info.primary) + ' (' + st.text + '). Срок появился в разделе «Мои сроки».', false);
+    finishSave(btn, true, 'Добавлено в мои сроки', null, function () {
+      setWizardStatus('Добавлено: ' + info.title + ' — ' + fmtLong(info.primary) + ' (' + st.text + '). Срок появился в разделе «Мои сроки».', false);
+    });
   }
 
   function handleWizardIcs(type) {
@@ -2839,22 +3333,85 @@
   }
 
   function renderSearch() {
+    var open = !!lastSearchQuery;
     return '<section class="view">' +
       '<h1 class="view-title">Поиск по законам</h1>' +
       '<p class="lead">Немецкое слово, номер параграфа или тема по-русски. Поиск работает офлайн.</p>' +
-      '<form id="search-form" class="search-form" role="search">' +
-        '<label class="field">' +
-          '<span class="field-label">Запрос</span>' +
-          '<input id="search-input" class="input" type="search" placeholder="Ablehnung, § 61 AsylG, отказ" value="' + esc(lastSearchQuery) + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">' +
-        '</label>' +
-        '<button type="submit" class="btn btn--primary">Найти</button>' +
+      '<form id="search-form" class="search-row" role="search">' +
+        '<div class="searchbox' + (open ? ' is-open' : '') + '" id="search-box">' +
+          '<button type="button" class="searchbox-toggle" id="search-toggle" aria-label="' + esc(UI.searchOpen) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m15.7 15.7 4.6 4.6"/></svg>' +
+          '</button>' +
+          '<input id="search-input" class="searchbox-input" type="search" placeholder="Ablehnung, § 61 AsylG, отказ" aria-label="Поиск по законам" value="' + esc(lastSearchQuery) + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">' +
+          '<button type="button" class="searchbox-cancel" id="search-cancel" aria-label="' + esc(UI.searchClose) + '">×</button>' +
+        '</div>' +
       '</form>' +
       '<div id="search-status" class="search-status" role="status" aria-live="polite"></div>' +
+      '<div id="search-personal" class="personal-results"></div>' +
       '<div id="search-hint"></div>' +
       '<div id="search-results" class="search-results"></div>' +
       '<div id="search-more" class="search-more"></div>' +
       '<div class="note note--info">Тексты законов — официальные, на немецком языке. База от 15.12.2026, акты ЕС — редакция от 22.05.2024. Это не юридическая консультация.</div>' +
     '</section>';
+  }
+
+  function normalizeSearchText(s) {
+    return String(s || '').toLocaleLowerCase('ru').replace(/ё/g, 'е');
+  }
+
+  function personalMatches(q) {
+    var tokens = normalizeSearchText(q).split(/\s+/).filter(Boolean);
+    if (!tokens.length) return [];
+    function hit(text) {
+      var hay = normalizeSearchText(text);
+      for (var i = 0; i < tokens.length; i++) {
+        if (hay.indexOf(tokens[i]) < 0) return false;
+      }
+      return true;
+    }
+    var out = [];
+    loadDeadlines().forEach(function (item) {
+      var info = deadlineInfo(item);
+      if (!info) return;
+      if (hit(info.title + ' ' + (item.title || '') + ' ' + (item.note || ''))) {
+        out.push({ kind: UI.personalDeadline, title: info.title, note: item.note || '', href: '#/calc' });
+      }
+    });
+    loadFavorites().forEach(function (f) {
+      var title = '', href = '#/favorites';
+      if (f.kind === 'situation') {
+        var sit = situationsById[f.id];
+        title = sit ? sit.title : (f.title || '');
+        href = sit ? '#/s/' + encodeURIComponent(sit.id) : '#/favorites';
+      } else {
+        if (lawsDb && lawsDb.norms) {
+          var idx = findNormIndexByKey(f.key);
+          if (idx >= 0) {
+            var n = lawsDb.norms[idx];
+            var law = lawsDb.laws[n[0]];
+            title = (law ? law[0] + ' ' : '') + n[1] + (n[2] ? ' ' + n[2] : '');
+            href = '#/n/' + idx;
+          }
+        }
+        if (!title) title = ((f.law ? f.law + ' ' : '') + (f.enbez || '') + ' ' + (f.title || '')).trim() || 'Параграф';
+      }
+      if (hit(title + ' ' + (f.summary || '') + ' ' + (f.note || ''))) {
+        out.push({ kind: UI.personalFavorite, title: title, note: f.note || '', href: href });
+      }
+    });
+    return out;
+  }
+
+  function personalResultsHtml(q) {
+    var list = personalMatches(q);
+    if (!list.length) return '';
+    return '<h2 class="personal-head">' + esc(UI.personalResults) + '</h2>' + list.map(function (r) {
+      return '<a class="personal-result" href="' + r.href + '">' +
+        '<span class="personal-kind">' + esc(r.kind) + '</span>' +
+        '<span class="personal-title">' + esc(r.title) + '</span>' +
+        (r.note ? '<span class="personal-note">' + noteIconSvg() + '<span>' + esc(r.note) + '</span></span>' : '') +
+      '</a>';
+    }).join('');
   }
 
   function normCopyText(index) {
@@ -2907,13 +3464,39 @@
     var resultsBox = document.getElementById('search-results');
     var hintBox = document.getElementById('search-hint');
     var moreBox = document.getElementById('search-more');
+    var box = document.getElementById('search-box');
+    var toggleBtn = document.getElementById('search-toggle');
+    var cancelBtn = document.getElementById('search-cancel');
+    var personalBox = document.getElementById('search-personal');
     if (!form || !input) return;
 
     function setStatus(text) { if (status) status.textContent = text || ''; }
 
+    function openBox(focus) {
+      if (!box) return;
+      box.classList.add('is-open');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+      if (focus) {
+        window.setTimeout(function () {
+          try { input.focus({ preventScroll: true }); } catch (err) { input.focus(); }
+        }, prefersReducedMotion() ? 0 : 80);
+      }
+    }
+
+    function closeBox() {
+      if (box) box.classList.remove('is-open');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+      input.value = '';
+      lastSearchQuery = '';
+      if (searchDebounceTimer) { clearTimeout(searchDebounceTimer); searchDebounceTimer = null; }
+      doSearch();
+      if (toggleBtn) toggleBtn.focus();
+    }
+
     function renderResults() {
       if (!searchResults.length) {
-        resultsBox.innerHTML = '<div class="note note--info">Ничего не найдено. Попробуйте другое слово, номер параграфа или тему из списка.</div>';
+        var hasPersonal = !!(personalBox && personalBox.children.length);
+        resultsBox.innerHTML = '<div class="note note--info">' + esc(hasPersonal ? UI.noLawResults : 'Ничего не найдено. Попробуйте другое слово, номер параграфа или тему из списка.') + '</div>';
         moreBox.innerHTML = '';
         setStatus('');
         return;
@@ -2962,6 +3545,7 @@
     function doSearch() {
       var q = input.value.trim();
       lastSearchQuery = q;
+      if (personalBox) personalBox.innerHTML = personalResultsHtml(q);
       if (!searchIndex) return;
       if (!q) {
         searchResults = [];
@@ -2987,9 +3571,31 @@
       searchDebounceTimer = setTimeout(doSearch, 250);
     }
 
+    if (toggleBtn) toggleBtn.addEventListener('click', function () {
+      if (box && box.classList.contains('is-open')) {
+        try { input.focus({ preventScroll: true }); } catch (err) { input.focus(); }
+        return;
+      }
+      openBox(true);
+    });
+    if (box) box.addEventListener('click', function (e) {
+      if (e.target === box && !box.classList.contains('is-open')) openBox(true);
+    });
+    if (cancelBtn) cancelBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeBox();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' || e.key === 'Esc') {
+        e.preventDefault();
+        closeBox();
+      }
+    });
     input.addEventListener('input', scheduleSearch);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (box && !box.classList.contains('is-open')) openBox(true);
       if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
       doSearch();
     });
@@ -3025,6 +3631,7 @@
         if (currentRoute && currentRoute.name === 'search') {
           setStatus('');
           hintBox.innerHTML = '';
+          if (personalBox) personalBox.innerHTML = personalResultsHtml(input.value.trim());
           resultsBox.innerHTML = '<div class="note note--danger">Не удалось загрузить базу законов. Проверьте подключение к интернету и попробуйте ещё раз.</div>';
           moreBox.innerHTML = '<button type="button" class="btn btn--ghost" id="search-retry">Повторить</button>';
           var retry = document.getElementById('search-retry');
@@ -3042,6 +3649,9 @@
       else renderTopics();
     } else {
       startLoad();
+    }
+    if (box && box.classList.contains('is-open')) {
+      openBox(true);
     }
   }
 
@@ -3127,13 +3737,19 @@
   }
 
   function initSettingsScreen() {
+    function press(btn) {
+      btn.classList.add('is-press');
+      window.setTimeout(function () { btn.classList.remove('is-press'); }, prefersReducedMotion() ? 0 : 120);
+    }
     document.querySelectorAll('[data-setting-theme]').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        press(btn);
         updateSetting('theme', btn.getAttribute('data-setting-theme'));
       });
     });
     document.querySelectorAll('[data-setting-size]').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        press(btn);
         updateSetting('textSize', btn.getAttribute('data-setting-size'));
       });
     });
@@ -3538,6 +4154,7 @@
       topTitle.textContent = 'Путеводитель';
       setBack(false);
       document.title = 'Путеводитель по Asyl';
+      initHomeTiles();
     }
 
     hydrateSchemes(app);
@@ -3699,12 +4316,72 @@
 
   /* ---------- Интернет / офлайн ---------- */
 
+  var offlineState = null;
+  var offlineTimer = null;
+
+  function morphBannerText(text, morph) {
+    var el = document.getElementById('offline-banner-text') || offlineBanner;
+    if (!el) return;
+    if (!morph || prefersReducedMotion()) {
+      el.textContent = text;
+      el.classList.remove('is-in');
+      return;
+    }
+    var chars = Array.prototype.slice.call(text);
+    el.innerHTML = chars.map(function (ch, i) {
+      return '<span class="ob-ch" style="--c:' + i + '">' + (ch === ' ' ? '&nbsp;' : esc(ch)) + '</span>';
+    }).join('');
+    el.classList.remove('is-in');
+    void el.offsetWidth;
+    el.classList.add('is-in');
+  }
+
   function updateOnline() {
-    if (offlineBanner) offlineBanner.hidden = navigator.onLine !== false;
+    if (!offlineBanner) return;
+    var offline = navigator.onLine === false;
+    if (offlineTimer) { clearTimeout(offlineTimer); offlineTimer = null; }
+    if (offline === offlineState) return;
+    var first = offlineState === null;
+    offlineState = offline;
+    if (offline) {
+      offlineBanner.hidden = false;
+      offlineBanner.classList.remove('is-on');
+      offlineBanner.classList.add('is-off');
+      if (first) morphBannerText(UI.offline, false);
+      else morphBannerText(UI.offline, true);
+    } else if (!offlineBanner.hidden) {
+      offlineBanner.classList.remove('is-off');
+      offlineBanner.classList.add('is-on');
+      morphBannerText(UI.online, true);
+      offlineTimer = window.setTimeout(function () {
+        offlineTimer = null;
+        if (navigator.onLine !== false) offlineBanner.hidden = true;
+      }, prefersReducedMotion() ? 0 : 1400);
+    } else {
+      offlineBanner.classList.remove('is-on');
+      offlineBanner.classList.add('is-off');
+    }
   }
   window.addEventListener('online', updateOnline);
   window.addEventListener('offline', updateOnline);
   updateOnline();
+
+  app.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    var hide = t.closest('[data-nearest-hide]');
+    if (hide) {
+      nearestHidden = true;
+      var wrap = hide.closest('.home-nearest');
+      if (wrap) wrap.remove();
+      return;
+    }
+    var sm = t.closest('details.fold > summary');
+    if (sm) {
+      e.preventDefault();
+      toggleFold(sm.parentNode);
+    }
+  });
 
   /* ---------- Старт ---------- */
 
