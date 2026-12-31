@@ -4445,7 +4445,12 @@
 
     if (navigator.serviceWorker.addEventListener) {
       navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (hadController) showBanner();
+        if (!hadController) return;
+        try {
+          if (window.sessionStorage.getItem('putevoditel-reloaded')) { showBanner(); return; }
+          window.sessionStorage.setItem('putevoditel-reloaded', '1');
+        } catch (err) { /* перезагружаемся без флага */ }
+        window.location.reload();
       });
     }
   }
