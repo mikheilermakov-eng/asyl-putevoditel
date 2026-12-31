@@ -69,7 +69,7 @@
   --nav-bg: rgba(255, 255, 255, 0.30);
   --nav-border: rgba(255, 255, 255, 0.55);
   --nav-shadow: 0 12px 28px rgba(5, 26, 69, 0.18);
-  --nav-ink: #16345e;
+  --nav-ink: #1b6fd1;
   --nav-press: rgba(11, 87, 208, 0.09);
 
   --topbar-bg-fallback: rgba(255, 255, 255, 0.82);
@@ -155,7 +155,7 @@
     --nav-bg: rgba(10, 25, 47, 0.35);
     --nav-border: rgba(255, 255, 255, 0.18);
     --nav-shadow: 0 12px 28px rgba(0, 8, 24, 0.42);
-    --nav-ink: #cfe6ff;
+    --nav-ink: #7fb2e5;
     --nav-press: rgba(124, 198, 255, 0.13);
 
     --topbar-bg-fallback: rgba(10, 25, 47, 0.82);
