@@ -6,11 +6,11 @@
 
 [Open the app](https://mikheilermakov-eng.github.io/asyl-putevoditel/) · [Русская версия](README.md)
 
-![Version 1.1.2](https://img.shields.io/badge/version-1.1.2-0b4fc4) ![PWA, works offline](https://img.shields.io/badge/PWA-offline-116043) ![No registration](https://img.shields.io/badge/no%20registration-no%20ads-051a45)
+![Version 1.1.3](https://img.shields.io/badge/version-1.1.3-0b4fc4) ![PWA, works offline](https://img.shields.io/badge/PWA-offline-116043) ![No registration](https://img.shields.io/badge/no%20registration-no%20ads-051a45)
 
 </div>
 
-![Three app screens: situations, centre map and law search](docs/screenshot.jpg)
+![Three app screens: situations, my deadlines and law search](docs/screenshot.jpg)
 
 A free mobile app for people in the asylum procedure in Germany. It explains in plain Russian what to do in typical situations: a letter arrived, a rejection arrived, the police stopped you, an invitation to the BAMF interview. Works offline on the phone after the first load.
 
@@ -21,7 +21,6 @@ A free mobile app for people in the asylum procedure in Germany. It explains in 
 ## What's inside
 
 - **Situations and a "What happened?" wizard** — 2–3 questions, then a step-by-step action plan.
-- **Map of ANKER-Zentrum Bamberg** — blocks, doctor, mail office (Poststelle), bus stop, works offline.
 - **Step-by-step schemes** — bus 923, bus ticket (Busticket), payment card (Bezahlkarte), deadlines after a rejection, the asylum procedure.
 - **Law search** — 47 legal acts, 8,319 norms with explanations in Russian, offline search by German word, paragraph number or topic.
 - **My deadlines** — a deadline calculator with calendar export (.ics).
@@ -43,6 +42,6 @@ Plain static site with no build step and no paid services: HTML, CSS, JavaScript
 
 ## Version
 
-Current version 1.1.2, 31.12.2026: expanding bottom island tab and transparent glass bars. Next: a new UI, then an English version in the same app with a language switch. Law explanations are currently in Russian only.
+Current version 1.1.3, 31.12.2026: expanding bottom island tab and transparent glass bars. Next: a new UI, then an English version in the same app with a language switch. Law explanations are currently in Russian only.
 
 Developer: Mikhail Ermakov
