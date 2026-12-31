@@ -6,7 +6,7 @@
 
 [Open the app](https://mikheilermakov-eng.github.io/asyl-putevoditel/) · [Русская версия](README.md)
 
-![Version 1.1.3](https://img.shields.io/badge/version-1.1.3-0b4fc4) ![PWA, works offline](https://img.shields.io/badge/PWA-offline-116043) ![No registration](https://img.shields.io/badge/no%20registration-no%20ads-051a45)
+![Version 1.2.0](https://img.shields.io/badge/version-1.2.0-0b4fc4) ![PWA, works offline](https://img.shields.io/badge/PWA-offline-116043) ![No registration](https://img.shields.io/badge/no%20registration-no%20ads-051a45)
 
 </div>
 
@@ -42,6 +42,6 @@ Plain static site with no build step and no paid services: HTML, CSS, JavaScript
 
 ## Version
 
-Current version 1.1.3, 31.12.2026: expanding bottom island tab and transparent glass bars. Next: a new UI, then an English version in the same app with a language switch. Law explanations are currently in Russian only.
+Current version 1.2.0, 31.12.2026: expanding bottom island tab and transparent glass bars. Next: a new UI, then an English version in the same app with a language switch. Law explanations are currently in Russian only.
 
 Developer: Mikhail Ermakov

@@ -6,7 +6,7 @@
 
 [Открыть приложение](https://mikheilermakov-eng.github.io/asyl-putevoditel/) · [English version](README.en.md)
 
-![Версия 1.1.3](https://img.shields.io/badge/version-1.1.3-0b4fc4) ![PWA, работает офлайн](https://img.shields.io/badge/PWA-offline-116043) ![Без регистрации](https://img.shields.io/badge/no%20registration-no%20ads-051a45)
+![Версия 1.2.0](https://img.shields.io/badge/version-1.2.0-0b4fc4) ![PWA, работает офлайн](https://img.shields.io/badge/PWA-offline-116043) ![Без регистрации](https://img.shields.io/badge/no%20registration-no%20ads-051a45)
 
 </div>
 
@@ -42,6 +42,6 @@
 
 ## Версия
 
-Текущая версия 1.1.3 от 31.12.2026: нижний остров с раскрывающейся вкладкой и прозрачное стекло. Дальше — новый UI, английская версия одним приложением с переключателем языка в последнюю очередь.
+Текущая версия 1.2.0 от 31.12.2026: нижний остров с раскрывающейся вкладкой и прозрачное стекло. Дальше — новый UI, английская версия одним приложением с переключателем языка в последнюю очередь.
 
 Разработчик: Михаил Ермаков
