@@ -1382,14 +1382,14 @@ select.input {
 .search-form .btn { width: 100%; }
 .search-status { min-height: 1.4em; font-size: 0.86rem; color: var(--muted); margin: 4px 0 8px; }
 .search-status:empty { min-height: 0; margin: 0; }
-.search-results { display: grid; gap: 12px; margin: 10px 0; }
-.law-result { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 15px 16px; color: var(--ink); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.search-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 10px 0; }
+.law-result { display: block; min-width: 0; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 15px 16px; color: var(--ink); text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .law-result:active { background: var(--surface-2); }
 .law-result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 5px; }
 .law-abbr { font-weight: 800; color: var(--brand); }
 .law-enbez { font-weight: 800; }
 .law-title { font-weight: 600; }
-.law-snippet { display: block; font-size: 0.87rem; line-height: 1.5; color: var(--muted); }
+.law-snippet { display: block; overflow-wrap: anywhere; font-size: 0.87rem; line-height: 1.5; color: var(--muted); }
 .law-exact { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok-ink); font-size: 0.75rem; font-weight: 700; }
 mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; padding: 0 2px; }
 .search-more { margin: 14px 0; }

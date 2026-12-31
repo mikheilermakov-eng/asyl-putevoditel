@@ -1,6 +1,6 @@
 /* Service worker: сохраняет все файлы приложения в кэш, чтобы оно работало офлайн.
    При изменении файлов приложения увеличьте VERSION — старый кэш удалится. */
-var VERSION = '1.1.1';
+var VERSION = '1.1.2';
 var CACHE_NAME = 'putevoditel-asyl-' + VERSION;
 
 var PRECACHE = [
