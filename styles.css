@@ -1563,8 +1563,8 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
 .bottom-nav__item[aria-current="page"] {
   flex-grow: 2.2;
   gap: var(--nav-tab-gap);
-  background: #051a45;
-  color: #edf5ff;
+  background: #1b6fd1;
+  color: #ffffff;
 }
 
 .bottom-nav__item[aria-current="page"] .bottom-nav__label {
@@ -1573,7 +1573,7 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
 }
 
 .bottom-nav__item[aria-current="page"]:active {
-  background: #051a45;
+  background: #1b6fd1;
 }
 
 .bottom-nav__item:focus-visible {
@@ -2894,9 +2894,9 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
 
 .home-pill.is-active,
 .home-pill[aria-selected="true"] {
-  background: #051a45;
-  border-color: #051a45;
-  color: #edf5ff;
+  background: #1b6fd1;
+  border-color: #1b6fd1;
+  color: #ffffff;
   box-shadow: 0 8px 20px rgba(5, 26, 69, 0.22);
 }
 
