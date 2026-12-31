@@ -3287,7 +3287,7 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 52px;
+  width: 100%;
   min-height: 52px;
   padding: 4px;
   background: var(--field-bg);
@@ -3319,8 +3319,9 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
 .searchbox-input {
   flex: 1 1 auto;
   min-width: 0;
-  width: 0;
-  opacity: 0;
+  width: auto;
+  opacity: 1;
+  padding: 6px 4px;
   border: 0;
   background: transparent;
   color: var(--ink);
