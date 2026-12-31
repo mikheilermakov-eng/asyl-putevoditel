@@ -1,6 +1,6 @@
 /* Контент приложения. Все тексты статичны, хранятся локально и не загружаются из сети. */
 window.PUTEVODITEL = {
-  version: '1.1.0',
+  version: '1.1.1',
 
   situations: [
     /* 1. ПРИШЛО ПИСЬМО */
@@ -943,7 +943,7 @@ window.PUTEVODITEL = {
     },
     {
       id: 'bamberg-routes',
-      title: 'Автобусы Бамберга: из ANKER в город',
+      title: 'Автобусы Бамберга: из ANKER в город и дальше',
       type: 'route',
       status: 'official',
       source: 'VGN, Stadtverkehr Bamberg',

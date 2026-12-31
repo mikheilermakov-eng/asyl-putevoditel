@@ -21,7 +21,6 @@
   var offlineBanner = document.getElementById('offline-banner');
   var bottomNavItems = document.querySelectorAll('.bottom-nav__item');
   var bottomNav = document.querySelector('.bottom-nav');
-  var navBubble = document.querySelector('.bottom-nav__bubble');
   var APP_URL = 'https://mikheilermakov-eng.github.io/asyl-putevoditel/';
 
   /* Ссылка на канал WhatsApp. Пока пусто — кнопка показывает заглушку.
@@ -3425,27 +3424,12 @@
     return 'home';
   }
 
-  function updateNavBubble(active) {
-    if (!bottomNav || !navBubble) return;
-    var item = null;
-    bottomNavItems.forEach(function (it) {
-      if (it.getAttribute('data-nav') === active) item = it;
-    });
-    if (!item) return;
-    var navRect = bottomNav.getBoundingClientRect();
-    var r = item.getBoundingClientRect();
-    var x = r.left - navRect.left - bottomNav.clientLeft + (r.width - navBubble.offsetWidth) / 2;
-    navBubble.style.transform = 'translate3d(' + Math.round(x) + 'px, 0, 0)';
-    navBubble.style.opacity = '1';
-  }
-
   function updateBottomNav(route) {
     var active = navSectionFor(route);
     bottomNavItems.forEach(function (item) {
       if (item.getAttribute('data-nav') === active) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     });
-    updateNavBubble(active);
   }
 
   var currentRoute = null;
@@ -3731,15 +3715,6 @@
 
   if (bottomNav) {
     window.requestAnimationFrame(function () {
-      window.requestAnimationFrame(function () { bottomNav.classList.add('is-ready'); });
-    });
-    window.addEventListener('resize', function () {
-      bottomNav.classList.remove('is-ready');
-      var active = null;
-      bottomNavItems.forEach(function (it) {
-        if (it.hasAttribute('aria-current')) active = it.getAttribute('data-nav');
-      });
-      if (active) updateNavBubble(active);
       window.requestAnimationFrame(function () { bottomNav.classList.add('is-ready'); });
     });
   }

@@ -65,17 +65,21 @@
   --nav-bottom-gap: 6px;
   --sheet-bg: rgba(255, 255, 255, 0.72);
   --sheet-highlight: rgba(255, 255, 255, 0.6);
-  --title-cloud-bg: rgba(4, 29, 88, 0.26);
-  --title-cloud-border: rgba(255, 255, 255, 0.3);
-  --title-cloud-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 10px rgba(3, 20, 64, 0.22);
-  --nav-bg-fallback: rgba(240, 245, 251, 0.95);
-  --nav-bg: rgba(248, 250, 253, 0.62);
-  --nav-border: rgba(255, 255, 255, 0.86);
-  --nav-ring: rgba(96, 170, 232, 0.28);
-  --nav-shadow: 0 3px 14px rgba(24, 94, 170, 0.1);
+  --nav-bg-fallback: rgba(255, 255, 255, 0.82);
+  --nav-bg: rgba(255, 255, 255, 0.30);
+  --nav-border: rgba(255, 255, 255, 0.55);
+  --nav-shadow: 0 12px 28px rgba(5, 26, 69, 0.18);
   --nav-ink: #16345e;
   --nav-press: rgba(11, 87, 208, 0.09);
-  --nav-bubble-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 9px rgba(10, 93, 220, 0.22);
+
+  --topbar-bg-fallback: rgba(255, 255, 255, 0.82);
+  --topbar-bg: rgba(255, 255, 255, 0.28);
+  --topbar-border: rgba(255, 255, 255, 0.55);
+  --topbar-shadow: 0 6px 18px rgba(5, 26, 69, 0.14);
+  --topbar-ink: #0e2245;
+  --topbar-press: rgba(5, 26, 69, 0.10);
+  --topbar-chip: rgba(5, 26, 69, 0.08);
+  --topbar-text-shadow: none;
 
   --glass-bg: rgba(4, 29, 88, 0.30);
   --glass-bg-strong: rgba(4, 29, 88, 0.84);
@@ -147,18 +151,21 @@
 
     --sheet-bg: rgba(20, 21, 22, 0.68);
     --sheet-highlight: rgba(255, 255, 255, 0.08);
-    --title-cloud-bg: rgba(4, 16, 46, 0.34);
-    --title-cloud-border: rgba(255, 255, 255, 0.26);
-    --title-cloud-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 12px rgba(0, 8, 28, 0.28);
-
-    --nav-bg-fallback: rgba(13, 31, 56, 0.95);
-    --nav-bg: rgba(12, 27, 49, 0.58);
-    --nav-border: rgba(170, 215, 255, 0.3);
-    --nav-ring: rgba(100, 170, 240, 0.2);
-    --nav-shadow: 0 3px 16px rgba(0, 8, 24, 0.3);
+    --nav-bg-fallback: rgba(10, 25, 47, 0.82);
+    --nav-bg: rgba(10, 25, 47, 0.35);
+    --nav-border: rgba(255, 255, 255, 0.18);
+    --nav-shadow: 0 12px 28px rgba(0, 8, 24, 0.42);
     --nav-ink: #cfe6ff;
     --nav-press: rgba(124, 198, 255, 0.13);
-    --nav-bubble-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 3px 10px rgba(0, 20, 60, 0.35);
+
+    --topbar-bg-fallback: rgba(10, 25, 47, 0.82);
+    --topbar-bg: rgba(10, 25, 47, 0.35);
+    --topbar-border: rgba(255, 255, 255, 0.18);
+    --topbar-shadow: 0 6px 18px rgba(0, 8, 24, 0.32);
+    --topbar-ink: #edf5ff;
+    --topbar-press: rgba(255, 255, 255, 0.16);
+    --topbar-chip: rgba(255, 255, 255, 0.18);
+    --topbar-text-shadow: 0 1px 2px rgba(3, 20, 64, 0.35);
 
     --glass-bg: rgba(4, 16, 46, 0.42);
     --glass-bg-strong: rgba(4, 16, 46, 0.90);
@@ -309,7 +316,7 @@ a { color: var(--brand); }
   padding-top: var(--safe-top);
   padding-bottom: calc(var(--sheet-overlap) + 16px);
   background: transparent;
-  color: var(--glass-ink);
+  color: var(--topbar-ink);
 }
 
 .topbar::before {
@@ -347,14 +354,14 @@ a { color: var(--brand); }
   min-width: 48px;
   min-height: 48px;
   padding: 0;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--topbar-border);
   border-radius: 50%;
-  background: var(--glass-bg);
-  color: var(--glass-ink);
+  background: var(--topbar-bg-fallback);
+  color: var(--topbar-ink);
   text-decoration: none;
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  backdrop-filter: blur(14px) saturate(130%);
+  box-shadow: var(--topbar-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
 }
 
 .topbar-back svg { display: block; width: 24px; height: 24px; }
@@ -374,24 +381,24 @@ a { color: var(--brand); }
   min-height: 48px;
   max-height: 48px;
   padding: 3px 8px;
-  border: 1px solid var(--title-cloud-border);
+  border: 1px solid var(--topbar-border);
   border-radius: 24px;
-  background: var(--title-cloud-bg);
-  color: var(--glass-ink);
+  background: var(--topbar-bg-fallback);
+  color: var(--topbar-ink);
   font-size: 15px;
   font-weight: 750;
   line-height: 1.05;
   text-align: center;
   text-wrap: balance;
-  text-shadow: 0 1px 2px rgba(3, 20, 64, 0.3);
+  text-shadow: var(--topbar-text-shadow);
   white-space: normal;
   overflow-wrap: break-word;
   word-break: normal;
   hyphens: none;
   overflow: hidden;
-  box-shadow: var(--title-cloud-shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
-  backdrop-filter: blur(14px) saturate(125%);
+  box-shadow: var(--topbar-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
 }
 
 .topbar-actions {
@@ -400,12 +407,20 @@ a { color: var(--brand); }
   align-items: center;
   height: 48px;
   padding: 3px;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--topbar-border);
   border-radius: 999px;
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  backdrop-filter: blur(14px) saturate(130%);
+  background: var(--topbar-bg-fallback);
+  box-shadow: var(--topbar-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* Прозрачное стекло там, где браузер умеет backdrop-filter;
+   без поддержки остаётся более плотная полупрозрачная заливка выше. */
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .topbar-back,
+  .topbar-title,
+  .topbar-actions { background: var(--topbar-bg); }
 }
 
 .topbar-icon {
@@ -419,7 +434,7 @@ a { color: var(--brand); }
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--glass-ink);
+  color: var(--topbar-ink);
   font: inherit;
   text-decoration: none;
   cursor: pointer;
@@ -440,19 +455,19 @@ a { color: var(--brand); }
   min-width: 40px;
   border: 0;
   background: transparent;
-  color: var(--glass-ink);
+  color: var(--topbar-ink);
 }
 
 .topbar-actions .fav-btn.is-on {
-  background: rgba(255, 255, 255, 0.20);
+  background: var(--topbar-chip);
   border-color: transparent;
-  color: var(--glass-ink);
+  color: var(--topbar-ink);
 }
 
 .topbar-actions .fav-btn svg { width: 21px; height: 21px; }
 
 .topbar-back:active,
-.topbar-icon:active { background: rgba(3, 22, 68, 0.46); }
+.topbar-icon:active { background: var(--topbar-press); }
 
 /* ---------- Лист контента ---------- */
 
@@ -481,9 +496,6 @@ a { color: var(--brand); }
 
 @media (prefers-reduced-motion: reduce) {
   .view { animation: none; }
-  .bottom-nav.is-ready .bottom-nav__bubble { transition: none; }
-  .bottom-nav__item,
-  .bottom-nav__item--map { transition: none; }
   html { scroll-behavior: auto; }
 }
 
@@ -1420,75 +1432,84 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
 /* ---------- Нижняя плавающая панель ---------- */
 
 .bottom-nav {
+  --nav-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --nav-gap: 4px;
+  --nav-tab-gap: 6px;
   position: fixed;
   left: 50%;
   bottom: calc(var(--nav-bottom-gap) + var(--safe-bottom));
   z-index: 50;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
   align-items: center;
-  justify-items: center;
+  gap: var(--nav-gap);
   width: min(
     calc(100% - (var(--app-gutter) * 2) - (var(--app-pad-x) * 2)),
     calc(var(--app-max) - (var(--app-pad-x) * 2))
   );
-  padding: 8px;
+  padding: 6px;
   transform: translateX(-50%);
   background: var(--nav-bg-fallback);
   border: 1px solid var(--nav-border);
   border-radius: 999px;
-  box-shadow: 0 0 0 1px var(--nav-ring), var(--nav-shadow);
+  box-shadow: var(--nav-shadow);
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .bottom-nav {
     background: var(--nav-bg);
-    -webkit-backdrop-filter: blur(22px) saturate(155%);
-    backdrop-filter: blur(22px) saturate(155%);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    backdrop-filter: blur(16px) saturate(1.5);
   }
-}
-
-.bottom-nav__bubble {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  z-index: 0;
-  width: 48px;
-  height: 48px;
-  margin-top: -24px;
-  border-radius: 50%;
-  background: var(--grad-bubble);
-  box-shadow: var(--nav-bubble-shadow);
-  opacity: 0;
-  pointer-events: none;
-  will-change: transform;
-}
-
-.bottom-nav.is-ready .bottom-nav__bubble {
-  transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.16s ease;
 }
 
 .bottom-nav__item {
   position: relative;
   z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 52px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  border-radius: 50%;
+  gap: 0;
+  border-radius: 999px;
   color: var(--nav-ink);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.16s ease, transform 0.08s ease;
 }
 
 .bottom-nav__item svg {
   display: block;
+  flex: 0 0 auto;
   width: 25px;
   height: 25px;
+}
+
+/* Имя вкладки: скрыто у неактивных, раскрывается у активной.
+   Переходы включаются только после первого кадра (.is-ready), чтобы
+   при загрузке и перезагрузке активная вкладка сразу была раскрыта. */
+.bottom-nav__label {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.8333rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.bottom-nav.is-ready .bottom-nav__item {
+  transition:
+    flex-grow 0.28s var(--nav-ease),
+    background-color 0.28s var(--nav-ease),
+    color 0.28s var(--nav-ease),
+    gap 0.28s var(--nav-ease);
+}
+
+.bottom-nav.is-ready .bottom-nav__label {
+  transition:
+    max-width 0.28s var(--nav-ease),
+    opacity 0.2s var(--nav-ease);
 }
 
 .bottom-nav__item:active {
@@ -1497,37 +1518,40 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
 }
 
 .bottom-nav__item[aria-current="page"] {
-  color: #ffffff;
+  flex-grow: 2.2;
+  gap: var(--nav-tab-gap);
+  background: #051a45;
+  color: #edf5ff;
+}
+
+.bottom-nav__item[aria-current="page"] .bottom-nav__label {
+  max-width: 96px;
+  opacity: 1;
 }
 
 .bottom-nav__item[aria-current="page"]:active {
-  background: transparent;
-  transform: scale(0.95);
-}
-
-/* Кнопка «Карта»: как остальные кнопки панели */
-.bottom-nav__item--map {
-  background: transparent;
-  color: var(--nav-ink);
-  box-shadow: none;
-}
-
-.bottom-nav__item--map:active {
-  background: var(--nav-press);
-}
-
-.bottom-nav__item--map[aria-current="page"] {
-  color: #ffffff;
-  box-shadow: none;
-}
-
-.bottom-nav__item--map[aria-current="page"]:active {
-  background: transparent;
+  background: #051a45;
 }
 
 .bottom-nav__item:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Узкий экран: сначала сжимаем промежутки, текст не уменьшаем. */
+@media (max-width: 359px) {
+  .bottom-nav {
+    --nav-gap: 2px;
+    --nav-tab-gap: 4px;
+  }
+}
+
+/* Крупный шрифт на узком экране: активной вкладке нужно больше места
+   под имя, иначе оно обрежется. */
+@media (max-width: 380px) {
+  html[data-text-size="large"] .bottom-nav__item[aria-current="page"] {
+    flex-grow: 2.9;
+  }
 }
 
 /* ---------- Адаптивность ---------- */
@@ -1560,13 +1584,12 @@ mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 4px; p
   .qr-card { padding-left: 13px; padding-right: 13px; }
 }
 
-/* Уменьшение движения: отключаем переходы разделов и «пузыря» (в конце файла,
+/* Уменьшение движения: отключаем переходы разделов и вкладок (в конце файла,
    чтобы переопределить правила выше по каскаду). */
 @media (prefers-reduced-motion: reduce) {
   .view { animation: none; }
-  .bottom-nav.is-ready .bottom-nav__bubble { transition: none; }
-  .bottom-nav__item,
-  .bottom-nav__item--map { transition: none; }
+  .bottom-nav.is-ready .bottom-nav__item,
+  .bottom-nav.is-ready .bottom-nav__label { transition: none; }
   .tile { transition: none; }
 }
 
